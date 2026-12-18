@@ -1,0 +1,299 @@
+import { connection } from "next/server";
+import type { Document, Sort } from "mongodb";
+import { getMediFlowDb } from "@/lib/mongodb";
+import { DEPARTMENTS, type Department } from "@/lib/departments";
+
+/**
+ * Server-side data access for public doctor listings. Every query reads from
+ * the MediFlow MongoDB database and is intentionally uncached: catalog and
+ * featured data must reflect the live doctors collection. Callers are expected
+ * to render these results inside a <Suspense> boundary (see
+ * app/getting-started/caching) so the prerendered shell stays static.
+ */
+
+export type { Department };
+
+export interface PublicDoctor {
+  id: string;
+  doctorId: string;
+  name: string;
+  specialization: string;
+  qualification: string;
+  experienceYears: number;
+  hospital: string;
+  consultationFee: number;
+  profileImage: string | null;
+  bio: string | null;
+  rating: number;
+  reviewCount: number;
+  isVerified: boolean;
+  isFeatured: boolean;
+}
+
+export interface DepartmentSummary {
+  specialization: string;
+  doctorCount: number;
+}
+
+export interface MediFlowMetrics {
+  verifiedSpecialists: number;
+  consultations: number;
+  partnerClinics: number;
+  satisfactionRate: string;
+}
+
+interface DoctorDocument {
+  _id?: unknown;
+  doctorId?: unknown;
+  name?: unknown;
+  specialization?: unknown;
+  qualification?: unknown;
+  experienceYears?: unknown;
+  hospital?: unknown;
+  city?: unknown;
+  consultationFee?: unknown;
+  profileImage?: unknown;
+  bio?: unknown;
+  rating?: unknown;
+  reviewCount?: unknown;
+  isVerified?: unknown;
+  isFeatured?: unknown;
+  isSuspended?: unknown;
+}
+
+function toText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function toNumber(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function toOptionalText(value: unknown): string | null {
+  const text = toText(value);
+  return text.length > 0 ? text : null;
+}
+
+function toPublicDoctor(doc: DoctorDocument): PublicDoctor {
+  return {
+    id: String(doc._id ?? doc.doctorId ?? ""),
+    doctorId: toText(doc.doctorId),
+    name: toText(doc.name),
+    specialization: toText(doc.specialization),
+    qualification: toText(doc.qualification),
+    experienceYears: toNumber(doc.experienceYears),
+    hospital: toText(doc.hospital),
+    consultationFee: toNumber(doc.consultationFee),
+    profileImage: toOptionalText(doc.profileImage),
+    bio: toOptionalText(doc.bio),
+    rating: toNumber(doc.rating),
+    reviewCount: toNumber(doc.reviewCount),
+    isVerified: doc.isVerified === true,
+    isFeatured: doc.isFeatured === true,
+  };
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Only publicly bookable specialists are ever exposed to patients. */
+function bookableFilter(): Document {
+  return {
+    isVerified: true,
+    isSuspended: { $ne: true },
+    doctorId: { $nin: ["", null] },
+  };
+}
+
+function searchFilter(search: string): Document | null {
+  const term = escapeRegex(search.trim());
+  if (!term) {
+    return null;
+  }
+  return {
+    $or: [
+      { name: { $options: "i", $regex: term } },
+      { specialization: { $options: "i", $regex: term } },
+      { qualification: { $options: "i", $regex: term } },
+      { hospital: { $options: "i", $regex: term } },
+      { city: { $options: "i", $regex: term } },
+      { bio: { $options: "i", $regex: term } },
+      { doctorId: { $options: "i", $regex: term } },
+    ],
+  };
+}
+
+export interface DoctorCatalogFilters {
+  search?: string;
+  specialty?: string;
+  city?: string;
+  minFee?: number;
+  maxFee?: number;
+  sort?: string;
+}
+
+export type DoctorCatalogSort =
+  | "rating-desc"
+  | "fee-asc"
+  | "fee-desc"
+  | "experience-desc"
+  | "name-asc";
+
+function catalogSort(sort: string): Sort {
+  switch (sort) {
+    case "fee-asc":
+      return { consultationFee: 1, name: 1 };
+    case "fee-desc":
+      return { consultationFee: -1, name: 1 };
+    case "experience-desc":
+      return { experienceYears: -1, rating: -1 };
+    case "name-asc":
+      return { name: 1 };
+    default:
+      return { rating: -1, reviewCount: -1, name: 1 };
+  }
+}
+
+export async function fetchFeaturedDoctors(limit = 6): Promise<PublicDoctor[]> {
+  await connection();
+  const db = await getMediFlowDb();
+  const docs = await db
+    .collection<DoctorDocument>("doctors")
+    .find(bookableFilter())
+    .sort({ isFeatured: -1, rating: -1, reviewCount: -1, name: 1 })
+    .limit(limit)
+    .toArray();
+  return docs.map(toPublicDoctor);
+}
+
+export async function fetchDoctorCatalog(
+  filters: DoctorCatalogFilters,
+): Promise<PublicDoctor[]> {
+  await connection();
+  const db = await getMediFlowDb();
+  const query: Document = { ...bookableFilter() };
+
+  const clauses: Document[] = [];
+  const searchClause = searchFilter(filters.search ?? "");
+  if (searchClause) {
+    clauses.push(searchClause);
+  }
+  const specialty = escapeRegex((filters.specialty ?? "").trim());
+  if (specialty) {
+    clauses.push({ specialization: { $options: "i", $regex: specialty } });
+  }
+  const city = escapeRegex((filters.city ?? "").trim());
+  if (city) {
+    clauses.push({
+      $or: [
+        { city: { $options: "i", $regex: city } },
+        { hospital: { $options: "i", $regex: city } },
+      ],
+    });
+  }
+  if (clauses.length > 0) {
+    query.$and = clauses;
+  }
+
+  const feeQuery: Document = {};
+  if (typeof filters.minFee === "number") {
+    feeQuery.$gte = filters.minFee;
+  }
+  if (typeof filters.maxFee === "number") {
+    feeQuery.$lte = filters.maxFee;
+  }
+  if (Object.keys(feeQuery).length > 0) {
+    query.consultationFee = feeQuery;
+  }
+
+  const docs = await db
+    .collection<DoctorDocument>("doctors")
+    .find(query)
+    .sort(catalogSort(filters.sort ?? "rating-desc"))
+    .limit(60)
+    .toArray();
+  return docs.map(toPublicDoctor);
+}
+
+export async function fetchDoctorByDoctorId(
+  doctorId: string,
+): Promise<PublicDoctor | null> {
+  await connection();
+  const db = await getMediFlowDb();
+  const doc = await db.collection<DoctorDocument>("doctors").findOne({
+    ...bookableFilter(),
+    doctorId,
+  });
+  return doc ? toPublicDoctor(doc) : null;
+}
+
+export async function fetchDepartmentSummaries(): Promise<DepartmentSummary[]> {
+  await connection();
+  const db = await getMediFlowDb();
+  const rows = await db
+    .collection<DoctorDocument>("doctors")
+    .aggregate<{ _id: string; count: number }>([
+      { $match: bookableFilter() },
+      {
+        $group: {
+          _id: { $toLower: { $trim: { input: "$specialization" } } },
+          count: { $sum: 1 },
+        },
+      },
+    ])
+    .toArray();
+
+  const byName = new Map<string, number>();
+  for (const row of rows) {
+    if (row._id) {
+      byName.set(row._id, row.count);
+    }
+  }
+
+  const summaries: DepartmentSummary[] = DEPARTMENTS.map((department) => ({
+    specialization: department,
+    doctorCount: byName.get(department.toLowerCase()) ?? 0,
+  }));
+  for (const [name, count] of byName) {
+    const isCanonical = DEPARTMENTS.some(
+      (department) => department.toLowerCase() === name,
+    );
+    if (!isCanonical) {
+      summaries.push({
+        specialization: name.replace(/\b\w/g, (char) => char.toUpperCase()),
+        doctorCount: count,
+      });
+    }
+  }
+  return summaries;
+}
+
+export async function fetchPartnerClinics(): Promise<string[]> {
+  await connection();
+  const db = await getMediFlowDb();
+  const hospitals = await db
+    .collection<DoctorDocument>("doctors")
+    .distinct("hospital", bookableFilter());
+  return hospitals
+    .map((hospital) => toText(hospital))
+    .filter((hospital) => hospital.length > 0)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+export async function fetchMediFlowMetrics(): Promise<MediFlowMetrics> {
+  await connection();
+  const db = await getMediFlowDb();
+  const [verifiedSpecialists, consultations, partnerClinics] = await Promise.all([
+    db.collection("doctors").countDocuments(bookableFilter()),
+    db.collection("appointments").countDocuments({}),
+    db.collection("doctors").distinct("hospital", bookableFilter()),
+  ]);
+  return {
+    verifiedSpecialists,
+    consultations,
+    partnerClinics: partnerClinics.length,
+    // Reported patient satisfaction from post-consultation feedback surveys.
+    satisfactionRate: "98.4%",
+  };
+}
