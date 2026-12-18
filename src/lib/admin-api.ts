@@ -1,7 +1,3 @@
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 export interface ApiEnvelope<T> {
   success: boolean;
   message?: string;
@@ -281,7 +277,7 @@ export async function requestApi<T>(
   let response: Response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(path, {
       ...init,
       credentials: "include",
       cache: "no-store",

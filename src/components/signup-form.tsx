@@ -66,12 +66,10 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       let imageUrl: string | undefined
 
       if (imageFile && imageFile.size > 0) {
-        const apiBaseUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
         const uploadFormData = new FormData()
         uploadFormData.append("image", imageFile)
 
-        const uploadResponse = await fetch(`${apiBaseUrl}/api/v1/upload`, {
+        const uploadResponse = await fetch("/api/v1/upload", {
           method: "POST",
           body: uploadFormData,
         }).catch(() => null)

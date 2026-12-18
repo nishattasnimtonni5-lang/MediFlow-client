@@ -31,10 +31,6 @@ import {
 } from "@/components/dashboard/dashboard-ui";
 import { cn } from "@/lib/utils";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 const APPOINTMENT_STATUSES = [
   "Pending",
   "Confirmed",
@@ -246,7 +242,7 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(path, {
       ...init,
       credentials: "include",
       cache: "no-store",

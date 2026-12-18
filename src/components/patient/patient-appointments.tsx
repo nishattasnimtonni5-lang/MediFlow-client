@@ -46,10 +46,6 @@ import {
 } from "@/components/dashboard/dashboard-ui";
 import { cn } from "@/lib/utils";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -290,7 +286,7 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(path, {
       ...init,
       credentials: "include",
       cache: "no-store",
@@ -368,7 +364,18 @@ async function fetchAppointments(): Promise<Appointment[]> {
     const data = await requestApi<Appointment[]>("/api/v1/appointments");
     return Array.isArray(data) ? data : [];
   } catch (error) {
-    if (!(error instanceof ApiRequestError) || error.status !== 0) {
+    const status =
+      error instanceof ApiRequestError ? error.status : 0;
+    if (
+      status !== 0 &&
+      status !== 401 &&
+      status !== 403 &&
+      status !== 404 &&
+      status !== 500 &&
+      status !== 502 &&
+      status !== 503 &&
+      status !== 504
+    ) {
       throw error;
     }
 

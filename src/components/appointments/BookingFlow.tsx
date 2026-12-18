@@ -25,10 +25,6 @@ import { authClient } from "@/lib/auth-client";
 import type { PublicDoctor } from "@/lib/doctors";
 import { cn } from "@/lib/utils";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 class ApiRequestError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -87,7 +83,7 @@ function formatTime(value: string): string {
 async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(path, {
       ...init,
       credentials: "include",
       cache: "no-store",
@@ -162,14 +158,22 @@ async function fetchSlots(
     );
     return Array.isArray(data) ? data : [];
   } catch (error) {
+    const status =
+      error instanceof ApiRequestError ? error.status : 0;
     if (
-      !(error instanceof ApiRequestError) ||
-      error.status !== 0
+      status !== 0 &&
+      status !== 401 &&
+      status !== 403 &&
+      status !== 404 &&
+      status !== 500 &&
+      status !== 502 &&
+      status !== 503 &&
+      status !== 504
     ) {
       throw error;
     }
-    // The care server slots API is unreachable; read published slots straight
-    // from the MediFlow database through the read-only fallback route.
+    // The care server may be unavailable or reject this session. Read
+    // published slots directly from the MediFlow database instead.
     const data = await requestInternalApi<Slot[]>(
       `/api/slots?${params.toString()}`,
     );
@@ -195,14 +199,22 @@ async function bookAppointment(
     });
     return;
   } catch (error) {
+    const status =
+      error instanceof ApiRequestError ? error.status : 0;
     if (
-      !(error instanceof ApiRequestError) ||
-      error.status !== 0
+      status !== 0 &&
+      status !== 401 &&
+      status !== 403 &&
+      status !== 404 &&
+      status !== 500 &&
+      status !== 502 &&
+      status !== 503 &&
+      status !== 504
     ) {
       throw error;
     }
-    // Network-level failure against the care server: complete the booking via
-    // the session-authenticated MediFlow fallback route.
+    // The care server may reject this session or be unavailable. Complete the
+    // booking through the session-authenticated MediFlow fallback route.
     await requestInternalApi<unknown>("/api/appointments", {
       method: "POST",
       body,

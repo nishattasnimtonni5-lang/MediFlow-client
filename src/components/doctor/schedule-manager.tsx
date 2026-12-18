@@ -55,10 +55,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 const SLOT_MODES = ["In-Person", "Online"] as const;
 type SlotMode = (typeof SLOT_MODES)[number];
 
@@ -288,7 +284,7 @@ function toErrorState(error: unknown): ErrorState {
 
 async function fetchSlots(date: string): Promise<Slot[]> {
   const query = date ? `?date=${encodeURIComponent(date)}` : "";
-  const data = await requestApi<Slot[]>(`/api/v1/slots${query}`);
+  const data = await requestApi<Slot[]>(`/api/slots${query}`);
   return Array.isArray(data) ? data : [];
 }
 
@@ -296,7 +292,7 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(path, {
       ...init,
       credentials: "include",
       headers: {
@@ -648,7 +644,7 @@ export function ScheduleManager() {
         setSuccessMessage("Slot updated successfully.");
         resetFormState();
       } else {
-        await requestApi<Slot>("/api/v1/slots", {
+        await requestApi<Slot>("/api/slots", {
           method: "POST",
           body: JSON.stringify(payload),
         });
