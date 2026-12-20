@@ -31,6 +31,73 @@ export function bookingHrefFor(doctor: Pick<PublicDoctor, "doctorId">): string {
   return `/appointments/book?doctorId=${encodeURIComponent(doctor.doctorId)}`;
 }
 
+export function detailsHrefFor(doctor: Pick<PublicDoctor, "doctorId">): string {
+  return `/specialists/${encodeURIComponent(doctor.doctorId)}`;
+}
+
+export function TopDoctorCard({
+  doctor,
+  className,
+}: {
+  doctor: PublicDoctor;
+  className?: string;
+}) {
+  const detailsSummary = [
+    doctor.qualification,
+    doctor.hospital,
+    doctor.bio,
+  ]
+    .filter((value): value is string => Boolean(value && value.trim()))
+    .join(" · ");
+
+  return (
+    <Link
+      href={detailsHrefFor(doctor)}
+      className={cn(
+        "group flex h-full flex-col rounded-lg border border-slate-200/90 bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600",
+        className,
+      )}
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+        {doctor.profileImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={doctor.profileImage}
+            alt={doctor.name || "Doctor"}
+            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-teal-50/70 to-slate-100/90 text-teal-700">
+            <span className="flex size-16 items-center justify-center rounded-full bg-white text-xl font-bold text-teal-700 shadow-xs ring-1 ring-teal-100">
+              {initialsFor(doctor.name)}
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+              <Stethoscope className="size-3.5 text-teal-600" aria-hidden="true" />
+              Verified Specialist
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3.5 flex flex-1 flex-col">
+        <h3 className="truncate text-base font-bold text-slate-900 transition-colors group-hover:text-teal-700">
+          {doctor.name || "Specialist"}
+        </h3>
+        <p className="mt-1 line-clamp-2 text-sm font-medium text-rose-700">
+          {doctor.specialization
+            ? `${doctor.specialization} Specialist`
+            : "Medical Specialist"}
+        </p>
+        {detailsSummary && (
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+            {detailsSummary}
+          </p>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 export function DoctorCard({
   doctor,
   className,
@@ -50,20 +117,29 @@ export function DoctorCard({
       )}
     >
       <div className="flex items-start gap-3.5">
-        <Avatar className="size-14 shrink-0 ring-2 ring-teal-100">
-          <AvatarImage
-            src={doctor.profileImage || undefined}
-            alt={doctor.name || "Specialist"}
-          />
-          <AvatarFallback className="bg-teal-600 text-base font-semibold text-white">
-            {initialsFor(doctor.name)}
-          </AvatarFallback>
-        </Avatar>
+        <Link
+          href={detailsHrefFor(doctor)}
+          aria-label={`View profile for ${doctor.name || "Specialist"}`}
+          className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+        >
+          <Avatar className="size-14 ring-2 ring-teal-100 transition-all hover:ring-teal-300">
+            <AvatarImage
+              src={doctor.profileImage || undefined}
+              alt={doctor.name || "Specialist"}
+            />
+            <AvatarFallback className="bg-teal-600 text-base font-semibold text-white">
+              {initialsFor(doctor.name)}
+            </AvatarFallback>
+          </Avatar>
+        </Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-base font-semibold text-slate-900">
+            <Link
+              href={detailsHrefFor(doctor)}
+              className="truncate text-base font-semibold text-slate-900 transition-colors hover:text-teal-700"
+            >
               {doctor.name || "Specialist"}
-            </h3>
+            </Link>
             {doctor.isVerified && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
                 <BadgeCheck className="size-3.5" aria-hidden="true" />
@@ -119,10 +195,16 @@ export function DoctorCard({
         </span>
       </div>
 
-      <div className="mt-4 flex flex-1 items-end">
+      <div className="mt-4 flex flex-1 items-end gap-2.5">
+        <Link
+          href={detailsHrefFor(doctor)}
+          className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition-colors hover:border-teal-200 hover:bg-teal-50/60 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+        >
+          Details
+        </Link>
         <Link
           href={bookingHrefFor(doctor)}
-          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
         >
           <CalendarPlus className="size-4" aria-hidden="true" />
           Book Appointment

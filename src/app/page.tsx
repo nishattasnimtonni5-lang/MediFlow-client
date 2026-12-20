@@ -6,19 +6,19 @@ import HowItWorksSection from "@/components/home/HowItWorksSection";
 import QuickAccessSection from "@/components/home/QuickAccessSection";
 import TrustSection from "@/components/home/TrustSection";
 
-function SectionSkeleton({ rows = 3 }: { rows?: number }) {
+function SectionSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <section
       aria-hidden="true"
       className="border-y border-slate-200/70 bg-slate-50/80 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="h-8 w-64 max-w-full animate-pulse rounded-lg bg-slate-200/80" />
-        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto h-9 w-56 max-w-full animate-pulse rounded-lg bg-slate-200/80" />
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: rows }).map((_, index) => (
             <div
               key={index}
-              className="h-56 animate-pulse rounded-2xl border border-slate-200/80 bg-white/70"
+              className="h-72 animate-pulse rounded-lg border border-slate-200/80 bg-white/70"
             />
           ))}
         </div>

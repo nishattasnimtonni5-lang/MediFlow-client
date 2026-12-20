@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -8,9 +9,12 @@ import {
   Sparkles,
   Stethoscope,
 } from "lucide-react";
-import { DEPARTMENTS, departmentHref } from "@/lib/departments";
+import { DEPARTMENTS, DEPARTMENT_IMAGES, departmentHref } from "@/lib/departments";
 
-const DEPARTMENT_CONTENT: Record<string, { description: string; icon: typeof HeartPulse }> = {
+const DEPARTMENT_CONTENT: Record<
+  string,
+  { description: string; icon: typeof HeartPulse }
+> = {
   Cardiology: {
     description:
       "Heart health checkups, blood pressure management, and preventive cardiovascular care.",
@@ -75,37 +79,55 @@ export default function SpecialtiesSection() {
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
+
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {DEPARTMENTS.map((department) => {
             const content = DEPARTMENT_CONTENT[department];
             const Icon = content.icon;
+            const imageSrc = DEPARTMENT_IMAGES[department];
+
             return (
               <Link
                 key={department}
                 href={departmentHref(department)}
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
               >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex size-12 items-center justify-center rounded-xl bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-600 group-hover:text-white">
-                      <Icon className="size-6" aria-hidden="true" />
-                    </span>
-                    <ArrowRight
-                      className="size-4 text-slate-400 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-teal-600"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <h3 className="mt-5 text-lg font-semibold text-slate-900">
-                    {department}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    {content.description}
-                  </p>
+                {/* Department image */}
+                <div className="relative h-44 w-full overflow-hidden bg-teal-50">
+                  <Image
+                    src={imageSrc}
+                    alt={`${department} department — MediFlow clinical specialty`}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  {/* Icon badge overlaid in the bottom-left corner */}
+                  <span className="absolute bottom-3 left-3 flex size-10 items-center justify-center rounded-xl bg-white/90 text-teal-700 shadow-xs backdrop-blur-sm">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
                 </div>
-                <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-teal-700">
-                  See specialists
-                  <span className="sr-only">in {department}</span>
-                </span>
+
+                {/* Text content */}
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold text-slate-900">
+                        {department}
+                      </h3>
+                      <ArrowRight
+                        className="size-4 shrink-0 text-slate-400 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-teal-600"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                      {content.description}
+                    </p>
+                  </div>
+                  <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-teal-700">
+                    See specialists
+                    <span className="sr-only">in {department}</span>
+                  </span>
+                </div>
               </Link>
             );
           })}

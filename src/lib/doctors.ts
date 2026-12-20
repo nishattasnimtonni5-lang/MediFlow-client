@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import type { Document, Sort } from "mongodb";
+import { ObjectId, type Document, type Sort } from "mongodb";
 import { getMediFlowDb } from "@/lib/mongodb";
 import { DEPARTMENTS, type Department } from "@/lib/departments";
 
@@ -21,13 +21,28 @@ export interface PublicDoctor {
   qualification: string;
   experienceYears: number;
   hospital: string;
+  city: string | null;
   consultationFee: number;
   profileImage: string | null;
   bio: string | null;
+  phone: string | null;
   rating: number;
   reviewCount: number;
   isVerified: boolean;
   isFeatured: boolean;
+}
+
+export interface PublicDoctorSlot {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  mode: string;
+  consultationFee: number;
+}
+
+export interface PublicDoctorDetails extends PublicDoctor {
+  upcomingSlots: PublicDoctorSlot[];
 }
 
 export interface DepartmentSummary {
@@ -45,6 +60,7 @@ export interface MediFlowMetrics {
 interface DoctorDocument {
   _id?: unknown;
   doctorId?: unknown;
+  userId?: unknown;
   name?: unknown;
   specialization?: unknown;
   qualification?: unknown;
@@ -54,11 +70,29 @@ interface DoctorDocument {
   consultationFee?: unknown;
   profileImage?: unknown;
   bio?: unknown;
+  phone?: unknown;
   rating?: unknown;
   reviewCount?: unknown;
   isVerified?: unknown;
   isFeatured?: unknown;
   isSuspended?: unknown;
+}
+
+interface UserPhoneDocument {
+  _id?: unknown;
+  phone?: unknown;
+  image?: unknown;
+}
+
+interface SlotDocument {
+  _id?: unknown;
+  doctorId?: unknown;
+  date?: unknown;
+  startTime?: unknown;
+  endTime?: unknown;
+  mode?: unknown;
+  consultationFee?: unknown;
+  isBooked?: unknown;
 }
 
 function toText(value: unknown): string {
@@ -83,9 +117,11 @@ function toPublicDoctor(doc: DoctorDocument): PublicDoctor {
     qualification: toText(doc.qualification),
     experienceYears: toNumber(doc.experienceYears),
     hospital: toText(doc.hospital),
+    city: toOptionalText(doc.city),
     consultationFee: toNumber(doc.consultationFee),
     profileImage: toOptionalText(doc.profileImage),
     bio: toOptionalText(doc.bio),
+    phone: toOptionalText(doc.phone),
     rating: toNumber(doc.rating),
     reviewCount: toNumber(doc.reviewCount),
     isVerified: doc.isVerified === true,
@@ -226,6 +262,70 @@ export async function fetchDoctorByDoctorId(
     doctorId,
   });
   return doc ? toPublicDoctor(doc) : null;
+}
+
+export async function fetchDoctorDetailsByDoctorId(
+  doctorId: string,
+): Promise<PublicDoctorDetails | null> {
+  await connection();
+  const db = await getMediFlowDb();
+  const doc = await db.collection<DoctorDocument>("doctors").findOne({
+    ...bookableFilter(),
+    doctorId,
+  });
+  if (!doc) {
+    return null;
+  }
+
+  const baseDoctor = toPublicDoctor(doc);
+  const rawUserId = toText(doc.userId);
+  let linkedPhone = baseDoctor.phone;
+  let linkedImage = baseDoctor.profileImage;
+
+  if (rawUserId && ObjectId.isValid(rawUserId) && (!linkedPhone || !linkedImage)) {
+    const userDoc = await db
+      .collection<UserPhoneDocument>("user")
+      .findOne(
+        { _id: new ObjectId(rawUserId) },
+        { projection: { phone: 1, image: 1 } },
+      );
+    if (userDoc) {
+      linkedPhone = linkedPhone ?? toOptionalText(userDoc.phone);
+      linkedImage = linkedImage ?? toOptionalText(userDoc.image);
+    }
+  }
+
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate(),
+  ).padStart(2, "0")}`;
+
+  const slotDocs = await db
+    .collection<SlotDocument>("slots")
+    .find({
+      doctorId,
+      isBooked: { $ne: true },
+      date: { $gte: todayIso },
+    })
+    .sort({ date: 1, startTime: 1 })
+    .limit(6)
+    .toArray();
+
+  const upcomingSlots: PublicDoctorSlot[] = slotDocs.map((slot) => ({
+    id: String(slot._id ?? ""),
+    date: toText(slot.date),
+    startTime: toText(slot.startTime),
+    endTime: toText(slot.endTime),
+    mode: toText(slot.mode) || "In-Person",
+    consultationFee: toNumber(slot.consultationFee, baseDoctor.consultationFee),
+  }));
+
+  return {
+    ...baseDoctor,
+    phone: linkedPhone,
+    profileImage: linkedImage,
+    upcomingSlots,
+  };
 }
 
 export async function fetchDepartmentSummaries(): Promise<DepartmentSummary[]> {
