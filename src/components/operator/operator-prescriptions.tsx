@@ -7,14 +7,12 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
   CheckCircle2,
   CircleAlert,
-  Clock,
   ClipboardList,
   FileText,
   Loader2,
@@ -22,10 +20,9 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  UserRound,
+  Trash2,
   UsersRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -44,38 +41,32 @@ import {
   PageHeading,
   StatusBadge,
 } from "@/components/dashboard/dashboard-ui";
+import { PrescriptionCard } from "@/components/prescriptions/prescription-card";
+import {
+  formatDateValue,
+  formatTimeValue,
+  normalizePrescription,
+  type Prescription,
+  type PrescriptionMedicine,
+  type RawPrescription,
+} from "@/lib/prescriptions";
 import { cn } from "@/lib/utils";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+const DIAGNOSIS_LIMIT = 2000;
+const ADVICE_LIMIT = 2000;
+const MAX_MEDICINES = 20;
 
-const TEXT_FIELDS = [
-  "medicineName",
+const MEDICINE_FIELDS = [
+  "name",
   "dosage",
   "frequency",
   "duration",
   "instructions",
 ] as const;
 
-type TextField = (typeof TEXT_FIELDS)[number];
-
-const TEXT_LIMITS: Record<TextField, number> = {
-  medicineName: 200,
+const MEDICINE_LIMITS: Record<keyof PrescriptionMedicine, number> = {
+  name: 200,
   dosage: 100,
   frequency: 100,
   duration: 100,
@@ -93,36 +84,34 @@ interface QueueAppointment {
   date: string;
   startTime: string;
   endTime: string;
+  mode: string;
   status: string;
   attendance?: string;
 }
 
-interface Prescription {
-  _id: string;
-  appointment: string;
-  doctor: string;
-  doctorId: string;
-  patient: string;
-  medicineName: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-  instructions: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
 interface PrescriptionForm {
   appointmentId: string;
-  medicineName: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-  instructions: string;
+  diagnosis: string;
+  medicines: PrescriptionMedicine[];
+  advice: string;
+  followUpDate: string;
 }
 
-type FormField = keyof PrescriptionForm;
-type FormErrors = Partial<Record<FormField, string>>;
+interface MedicineErrors {
+  name?: string;
+  dosage?: string;
+  frequency?: string;
+  duration?: string;
+  instructions?: string;
+}
+
+interface FormErrors {
+  appointmentId?: string;
+  diagnosis?: string;
+  advice?: string;
+  followUpDate?: string;
+  medicines?: MedicineErrors[];
+}
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -135,15 +124,6 @@ interface ErrorState {
   message: string;
 }
 
-const INITIAL_FORM: PrescriptionForm = {
-  appointmentId: "",
-  medicineName: "",
-  dosage: "",
-  frequency: "",
-  duration: "",
-  instructions: "",
-};
-
 class ApiRequestError extends Error {
   status: number;
 
@@ -154,71 +134,38 @@ class ApiRequestError extends Error {
   }
 }
 
-function formatDate(value: string): string {
+function createEmptyMedicine(): PrescriptionMedicine {
+  return {
+    name: "",
+    dosage: "",
+    frequency: "",
+    duration: "",
+    instructions: "",
+  };
+}
+
+const INITIAL_FORM: PrescriptionForm = {
+  appointmentId: "",
+  diagnosis: "",
+  medicines: [createEmptyMedicine()],
+  advice: "",
+  followUpDate: "",
+};
+
+function isValidDateInput(value: string): boolean {
   if (!DATE_PATTERN.test(value)) {
-    return value;
+    return false;
   }
 
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(year, month - 1, day);
 
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return `${WEEKDAYS[date.getDay()]}, ${MONTHS[month - 1]} ${day}, ${year}`;
-}
-
-function formatTime(value: string): string {
-  if (!TIME_PATTERN.test(value)) {
-    return value;
-  }
-
-  const [hour, minute] = value.split(":").map(Number);
-  const period = hour >= 12 ? "PM" : "AM";
-  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-
-  return `${displayHour}:${String(minute).padStart(2, "0")} ${period}`;
-}
-
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function formatShortDate(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-
-  return parts[0]?.slice(0, 2).toUpperCase() ?? "PT";
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
 }
 
 function toErrorState(error: unknown): ErrorState {
@@ -286,7 +233,7 @@ function getSubmitErrorTitle(error: ErrorState): string {
   }
 
   if (error.status === 409) {
-    return "Prescription already exists";
+    return "Prescription conflict";
   }
 
   if (error.status === 401) {
@@ -317,13 +264,46 @@ function validatePrescriptionForm(
       "Select a valid appointment assigned to your doctor account.";
   }
 
-  for (const field of TEXT_FIELDS) {
-    const value = form[field].trim();
+  const diagnosis = form.diagnosis.trim();
+  if (!diagnosis) {
+    errors.diagnosis = "Diagnosis is required.";
+  } else if (diagnosis.length > DIAGNOSIS_LIMIT) {
+    errors.diagnosis = `Use ${DIAGNOSIS_LIMIT} characters or fewer.`;
+  }
 
-    if (!value) {
-      errors[field] = "This field is required.";
-    } else if (value.length > TEXT_LIMITS[field]) {
-      errors[field] = `Use ${TEXT_LIMITS[field]} characters or fewer.`;
+  const advice = form.advice.trim();
+  if (!advice) {
+    errors.advice = "Advice is required.";
+  } else if (advice.length > ADVICE_LIMIT) {
+    errors.advice = `Use ${ADVICE_LIMIT} characters or fewer.`;
+  }
+
+  const followUpDate = form.followUpDate.trim();
+  if (followUpDate && !isValidDateInput(followUpDate)) {
+    errors.followUpDate = "Enter a valid follow-up date.";
+  }
+
+  if (form.medicines.length === 0) {
+    errors.medicines = [{ name: "Add at least one medicine." }];
+  } else {
+    const medicineErrors = form.medicines.map((medicine) => {
+      const entry: MedicineErrors = {};
+
+      for (const field of MEDICINE_FIELDS) {
+        const value = medicine[field].trim();
+
+        if (!value) {
+          entry[field] = "This field is required.";
+        } else if (value.length > MEDICINE_LIMITS[field]) {
+          entry[field] = `Use ${MEDICINE_LIMITS[field]} characters or fewer.`;
+        }
+      }
+
+      return entry;
+    });
+
+    if (medicineErrors.some((entry) => Object.keys(entry).length > 0)) {
+      errors.medicines = medicineErrors;
     }
   }
 
@@ -373,26 +353,31 @@ async function fetchDoctorQueue(): Promise<QueueAppointment[]> {
 }
 
 async function fetchDoctorPrescriptions(): Promise<Prescription[]> {
-  const data = await requestApi<Prescription[]>(
+  const data = await requestApi<RawPrescription[]>(
     "/api/v1/doctor/prescriptions",
   );
-  return Array.isArray(data) ? data : [];
+  return Array.isArray(data) ? data.map(normalizePrescription) : [];
 }
 
-async function createPrescription(
+async function createPrescriptionRequest(
   form: PrescriptionForm,
 ): Promise<Prescription> {
-  const data = await requestApi<Prescription>(
+  const data = await requestApi<RawPrescription>(
     "/api/v1/doctor/prescriptions",
     {
       method: "POST",
       body: JSON.stringify({
         appointmentId: form.appointmentId,
-        medicineName: form.medicineName.trim(),
-        dosage: form.dosage.trim(),
-        frequency: form.frequency.trim(),
-        duration: form.duration.trim(),
-        instructions: form.instructions.trim(),
+        diagnosis: form.diagnosis.trim(),
+        medicines: form.medicines.map((medicine) => ({
+          name: medicine.name.trim(),
+          dosage: medicine.dosage.trim(),
+          frequency: medicine.frequency.trim(),
+          duration: medicine.duration.trim(),
+          instructions: medicine.instructions.trim(),
+        })),
+        advice: form.advice.trim(),
+        followUpDate: form.followUpDate.trim() || undefined,
       }),
     },
   );
@@ -404,32 +389,7 @@ async function createPrescription(
     );
   }
 
-  return data;
-}
-
-function InfoTile({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <Icon
-        className="mt-0.5 size-4 shrink-0 text-teal-600"
-        aria-hidden="true"
-      />
-      <div className="min-w-0">
-        <dt className="text-xs font-medium text-slate-500">{label}</dt>
-        <dd className="mt-0.5 break-words text-sm font-medium text-slate-800">
-          {value}
-        </dd>
-      </div>
-    </div>
-  );
+  return normalizePrescription(data);
 }
 
 function ErrorPanel({
@@ -528,92 +488,6 @@ function FormFieldError({ message }: { message?: string }) {
   return <p className="text-xs font-medium text-red-600">{message}</p>;
 }
 
-function PrescriptionCard({
-  prescription,
-  appointment,
-}: {
-  prescription: Prescription;
-  appointment: QueueAppointment | undefined;
-}) {
-  const patientName =
-    appointment?.patient?.name?.trim() || "Patient record unavailable";
-  const appointmentLabel = appointment
-    ? `${formatDate(appointment.date)} · ${formatTime(appointment.startTime)}`
-    : "Appointment details unavailable";
-
-  return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-            <Pill className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold text-slate-900">
-                {prescription.medicineName}
-              </h3>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                Dosage: {prescription.dosage}
-              </span>
-              {appointment && <StatusBadge status={appointment.status} />}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {prescription.createdAt
-                ? `Prescribed ${formatDateTime(prescription.createdAt)}`
-                : "Prescribed date unavailable"}
-            </p>
-          </div>
-        </div>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500">
-          <span className="text-sm font-semibold">
-            {appointment?.patient?.name?.trim()
-              ? getInitials(appointment.patient.name)
-              : "PT"}
-          </span>
-        </span>
-      </div>
-
-      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
-        <InfoTile
-          icon={UserRound}
-          label="Patient"
-          value={patientName}
-        />
-        <InfoTile
-          icon={CalendarDays}
-          label="Appointment"
-          value={appointmentLabel}
-        />
-        <InfoTile
-          icon={Clock}
-          label="Frequency"
-          value={prescription.frequency}
-        />
-        <InfoTile
-          icon={Clock}
-          label="Duration"
-          value={prescription.duration}
-        />
-      </dl>
-
-      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Instructions
-        </p>
-        <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-700">
-          {prescription.instructions}
-        </p>
-      </div>
-
-      <p className="mt-3 break-all border-t border-slate-100 pt-3 text-xs text-slate-500">
-        Prescription ID:{" "}
-        <span className="font-mono text-slate-600">{prescription._id}</span>
-      </p>
-    </article>
-  );
-}
-
 function HistorySkeleton() {
   return (
     <div role="status" aria-live="polite" className="space-y-4">
@@ -667,21 +541,15 @@ function PageLoadingSkeleton() {
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
         <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="h-5 w-40 rounded bg-slate-200" />
           <div className="mt-2 h-3 w-64 max-w-full rounded bg-slate-100" />
           <div className="mt-5 space-y-4">
             <div className="h-8 w-full rounded-lg bg-slate-100" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[0, 1, 2, 3].map((item) => (
-                <div key={item} className="space-y-1.5">
-                  <div className="h-3 w-20 rounded bg-slate-100" />
-                  <div className="h-8 w-full rounded-lg bg-slate-100" />
-                </div>
-              ))}
-            </div>
-            <div className="h-24 w-full rounded-lg bg-slate-100" />
+            <div className="h-20 w-full rounded-lg bg-slate-100" />
+            <div className="h-32 w-full rounded-lg bg-slate-100" />
+            <div className="h-20 w-full rounded-lg bg-slate-100" />
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -707,7 +575,7 @@ function HistoryEmptyState() {
       </h2>
       <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-slate-500">
         Prescriptions you create for patients in your queue will appear here
-        with their medicine, dosage, and instructions.
+        with their diagnosis, medicines, advice, and downloadable PDF.
       </p>
     </div>
   );
@@ -898,6 +766,10 @@ export function OperatorPrescriptions() {
     [queue],
   );
 
+  const selectedAppointment = form.appointmentId
+    ? appointmentById.get(form.appointmentId)
+    : undefined;
+
   const patientCount = useMemo(
     () =>
       new Set(
@@ -911,16 +783,23 @@ export function OperatorPrescriptions() {
   const medicineCount = useMemo(
     () =>
       new Set(
-        prescriptions.map((prescription) =>
-          prescription.medicineName.trim().toLowerCase(),
-        ),
+        prescriptions
+          .flatMap((prescription) =>
+            prescription.medicines.map((medicine) =>
+              medicine.name.trim().toLowerCase(),
+            ),
+          )
+          .filter(Boolean),
       ).size,
     [prescriptions],
   );
 
   const latestPrescription = prescriptions[0];
 
-  function handleFieldChange(field: FormField, value: string) {
+  function handleFieldChange(
+    field: "appointmentId" | "diagnosis" | "advice" | "followUpDate",
+    value: string,
+  ) {
     setForm((current) => ({ ...current, [field]: value }));
     setFormErrors((current) => {
       if (!current[field]) {
@@ -930,6 +809,76 @@ export function OperatorPrescriptions() {
       const next = { ...current };
       delete next[field];
       return next;
+    });
+  }
+
+  function handleMedicineChange(
+    index: number,
+    field: keyof PrescriptionMedicine,
+    value: string,
+  ) {
+    setForm((current) => ({
+      ...current,
+      medicines: current.medicines.map((medicine, medicineIndex) =>
+        medicineIndex === index ? { ...medicine, [field]: value } : medicine,
+      ),
+    }));
+
+    setFormErrors((current) => {
+      const currentEntry = current.medicines?.[index];
+      if (!currentEntry?.[field]) {
+        return current;
+      }
+
+      const nextEntry = { ...currentEntry };
+      delete nextEntry[field];
+      return {
+        ...current,
+        medicines: (current.medicines ?? []).map((entry, entryIndex) =>
+          entryIndex === index ? nextEntry : entry,
+        ),
+      };
+    });
+  }
+
+  function addMedicine() {
+    setForm((current) => {
+      if (current.medicines.length >= MAX_MEDICINES) {
+        return current;
+      }
+
+      return {
+        ...current,
+        medicines: [...current.medicines, createEmptyMedicine()],
+      };
+    });
+  }
+
+  function removeMedicine(index: number) {
+    setForm((current) => {
+      if (current.medicines.length <= 1) {
+        return current;
+      }
+
+      return {
+        ...current,
+        medicines: current.medicines.filter(
+          (_, medicineIndex) => medicineIndex !== index,
+        ),
+      };
+    });
+
+    setFormErrors((current) => {
+      if (!current.medicines) {
+        return current;
+      }
+
+      return {
+        ...current,
+        medicines: current.medicines.filter(
+          (_, medicineIndex) => medicineIndex !== index,
+        ),
+      };
     });
   }
 
@@ -976,12 +925,18 @@ export function OperatorPrescriptions() {
     setIsSubmitting(true);
 
     try {
-      const created = await createPrescription(form);
-
+      const created = await createPrescriptionRequest(form);
+      const medicineTotal = created.medicines.length;
       setSuccessMessage(
-        `Prescription for ${created.medicineName} created successfully.`,
+        `Prescription with ${medicineTotal} ${
+          medicineTotal === 1 ? "medicine" : "medicines"
+        } created successfully.`,
       );
-      setForm({ ...INITIAL_FORM, appointmentId: form.appointmentId });
+      setForm({
+        ...INITIAL_FORM,
+        appointmentId: form.appointmentId,
+        medicines: [createEmptyMedicine()],
+      });
       setFormErrors({});
 
       await loadPrescriptions(false);
@@ -1012,7 +967,7 @@ export function OperatorPrescriptions() {
       <PageHeading
         eyebrow="Clinical tools"
         title="Prescriptions"
-        description="Issue prescriptions for patients in your queue and review the medications you have prescribed."
+        description="Issue multi-medicine prescriptions for patients in your online and in-person appointments, and view or download the prescriptions you created."
         actions={
           <Button
             type="button"
@@ -1065,7 +1020,7 @@ export function OperatorPrescriptions() {
             <MetricCard
               label="Prescriptions issued"
               value={prescriptions.length}
-              detail="Medicines you have prescribed"
+              detail="Prescriptions created from your appointments"
               icon={FileText}
             />
             <MetricCard
@@ -1084,7 +1039,7 @@ export function OperatorPrescriptions() {
               label="Latest prescription"
               value={
                 latestPrescription?.createdAt
-                  ? formatShortDate(latestPrescription.createdAt)
+                  ? formatDateValue(latestPrescription.createdAt)
                   : "—"
               }
               detail="Most recently issued prescription"
@@ -1092,7 +1047,7 @@ export function OperatorPrescriptions() {
             />
           </section>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
             <div className="space-y-6">
               <Card className="gap-0 shadow-xs">
                 <CardHeader className="border-b">
@@ -1105,7 +1060,8 @@ export function OperatorPrescriptions() {
                   </CardTitle>
                   <CardDescription>
                     Prescriptions can only be created for appointments
-                    assigned to your doctor account.
+                    assigned to your doctor account. Online and in-person
+                    consultations are both supported.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-4">
@@ -1160,9 +1116,9 @@ export function OperatorPrescriptions() {
                                 key={appointment._id}
                                 value={appointment._id}
                               >
-                                {patientName} · {formatDate(appointment.date)}{" "}
-                                · {formatTime(appointment.startTime)} (
-                                {appointment.status})
+                                {patientName} · {formatDateValue(appointment.date)}{" "}
+                                · {formatTimeValue(appointment.startTime)} ·{" "}
+                                {appointment.mode} ({appointment.status})
                               </option>
                             );
                           })}
@@ -1170,6 +1126,36 @@ export function OperatorPrescriptions() {
                         <FormFieldError
                           message={formErrors.appointmentId}
                         />
+                        {selectedAppointment && (
+                          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-slate-700">
+                                {selectedAppointment.patient?.name?.trim() ||
+                                  "Patient record unavailable"}
+                              </span>
+                              <span
+                                className={cn(
+                                  "rounded-full px-2 py-0.5 font-medium",
+                                  selectedAppointment.mode === "Online"
+                                    ? "bg-sky-50 text-sky-700"
+                                    : "bg-amber-50 text-amber-700",
+                                )}
+                              >
+                                {selectedAppointment.mode === "Online"
+                                  ? "Online consultation"
+                                  : "In-person consultation"}
+                              </span>
+                              <StatusBadge
+                                status={selectedAppointment.status}
+                              />
+                            </div>
+                            <p className="mt-1 text-slate-500">
+                              {formatDateValue(selectedAppointment.date)} ·{" "}
+                              {formatTimeValue(selectedAppointment.startTime)} -{" "}
+                              {formatTimeValue(selectedAppointment.endTime)}
+                            </p>
+                          </div>
+                        )}
                         {!isLoadingQueue &&
                           !queueError &&
                           appointmentOptions.length === 0 && (
@@ -1181,132 +1167,305 @@ export function OperatorPrescriptions() {
                           )}
                       </div>
 
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5 sm:col-span-2">
-                          <Label
-                            htmlFor="prescription-medicine"
-                            className="text-xs font-medium text-slate-600"
-                          >
-                            Medicine name
-                          </Label>
-                          <Input
-                            id="prescription-medicine"
-                            value={form.medicineName}
-                            onChange={(event) =>
-                              handleFieldChange(
-                                "medicineName",
-                                event.target.value,
-                              )
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="prescription-diagnosis"
+                          className="text-xs font-medium text-slate-600"
+                        >
+                          Diagnosis
+                        </Label>
+                        <textarea
+                          id="prescription-diagnosis"
+                          value={form.diagnosis}
+                          onChange={(event) =>
+                            handleFieldChange("diagnosis", event.target.value)
+                          }
+                          placeholder="e.g. Acute bacterial sinusitis"
+                          maxLength={DIAGNOSIS_LIMIT}
+                          rows={3}
+                          disabled={formDisabled}
+                          aria-invalid={Boolean(formErrors.diagnosis)}
+                          className="min-h-20 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+                        />
+                        <div className="flex items-center justify-between gap-3">
+                          <FormFieldError message={formErrors.diagnosis} />
+                          <span className="ml-auto text-xs text-slate-400">
+                            {form.diagnosis.length}/{DIAGNOSIS_LIMIT}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                              Medicines
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-400">
+                              {form.medicines.length}/{MAX_MEDICINES} added
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={addMedicine}
+                            disabled={
+                              formDisabled ||
+                              form.medicines.length >= MAX_MEDICINES
                             }
-                            placeholder="e.g. Amoxicillin"
-                            maxLength={TEXT_LIMITS.medicineName}
-                            disabled={formDisabled}
-                            aria-invalid={Boolean(formErrors.medicineName)}
-                          />
-                          <FormFieldError
-                            message={formErrors.medicineName}
-                          />
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            Add medicine
+                          </Button>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <Label
-                            htmlFor="prescription-dosage"
-                            className="text-xs font-medium text-slate-600"
-                          >
-                            Dosage
-                          </Label>
-                          <Input
-                            id="prescription-dosage"
-                            value={form.dosage}
-                            onChange={(event) =>
-                              handleFieldChange("dosage", event.target.value)
-                            }
-                            placeholder="e.g. 500 mg"
-                            maxLength={TEXT_LIMITS.dosage}
-                            disabled={formDisabled}
-                            aria-invalid={Boolean(formErrors.dosage)}
-                          />
-                          <FormFieldError message={formErrors.dosage} />
-                        </div>
+                        <div className="space-y-3">
+                          {form.medicines.map((medicine, index) => {
+                            const medicineErrors =
+                              formErrors.medicines?.[index] ?? {};
 
-                        <div className="space-y-1.5">
-                          <Label
-                            htmlFor="prescription-frequency"
-                            className="text-xs font-medium text-slate-600"
-                          >
-                            Frequency
-                          </Label>
-                          <Input
-                            id="prescription-frequency"
-                            value={form.frequency}
-                            onChange={(event) =>
-                              handleFieldChange(
-                                "frequency",
-                                event.target.value,
-                              )
-                            }
-                            placeholder="e.g. Twice daily"
-                            maxLength={TEXT_LIMITS.frequency}
-                            disabled={formDisabled}
-                            aria-invalid={Boolean(formErrors.frequency)}
-                          />
-                          <FormFieldError message={formErrors.frequency} />
-                        </div>
+                            return (
+                              <div
+                                key={index}
+                                className="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-xs font-semibold text-slate-700">
+                                    Medicine {index + 1}
+                                  </p>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    onClick={() => removeMedicine(index)}
+                                    disabled={
+                                      formDisabled ||
+                                      form.medicines.length <= 1
+                                    }
+                                    aria-label={`Remove medicine ${index + 1}`}
+                                  >
+                                    <Trash2
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  </Button>
+                                </div>
 
-                        <div className="space-y-1.5 sm:col-span-2">
-                          <Label
-                            htmlFor="prescription-duration"
-                            className="text-xs font-medium text-slate-600"
-                          >
-                            Duration
-                          </Label>
-                          <Input
-                            id="prescription-duration"
-                            value={form.duration}
-                            onChange={(event) =>
-                              handleFieldChange("duration", event.target.value)
-                            }
-                            placeholder="e.g. 7 days"
-                            maxLength={TEXT_LIMITS.duration}
-                            disabled={formDisabled}
-                            aria-invalid={Boolean(formErrors.duration)}
-                          />
-                          <FormFieldError message={formErrors.duration} />
+                                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                                  <div className="space-y-1.5 sm:col-span-2">
+                                    <Label
+                                      htmlFor={`prescription-medicine-${index}-name`}
+                                      className="text-xs font-medium text-slate-600"
+                                    >
+                                      Medicine name
+                                    </Label>
+                                    <Input
+                                      id={`prescription-medicine-${index}-name`}
+                                      value={medicine.name}
+                                      onChange={(event) =>
+                                        handleMedicineChange(
+                                          index,
+                                          "name",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="e.g. Amoxicillin"
+                                      maxLength={MEDICINE_LIMITS.name}
+                                      disabled={formDisabled}
+                                      aria-invalid={Boolean(
+                                        medicineErrors.name,
+                                      )}
+                                    />
+                                    <FormFieldError
+                                      message={medicineErrors.name}
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    <Label
+                                      htmlFor={`prescription-medicine-${index}-dosage`}
+                                      className="text-xs font-medium text-slate-600"
+                                    >
+                                      Dosage
+                                    </Label>
+                                    <Input
+                                      id={`prescription-medicine-${index}-dosage`}
+                                      value={medicine.dosage}
+                                      onChange={(event) =>
+                                        handleMedicineChange(
+                                          index,
+                                          "dosage",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="e.g. 500 mg"
+                                      maxLength={MEDICINE_LIMITS.dosage}
+                                      disabled={formDisabled}
+                                      aria-invalid={Boolean(
+                                        medicineErrors.dosage,
+                                      )}
+                                    />
+                                    <FormFieldError
+                                      message={medicineErrors.dosage}
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    <Label
+                                      htmlFor={`prescription-medicine-${index}-frequency`}
+                                      className="text-xs font-medium text-slate-600"
+                                    >
+                                      Frequency
+                                    </Label>
+                                    <Input
+                                      id={`prescription-medicine-${index}-frequency`}
+                                      value={medicine.frequency}
+                                      onChange={(event) =>
+                                        handleMedicineChange(
+                                          index,
+                                          "frequency",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="e.g. Twice daily"
+                                      maxLength={MEDICINE_LIMITS.frequency}
+                                      disabled={formDisabled}
+                                      aria-invalid={Boolean(
+                                        medicineErrors.frequency,
+                                      )}
+                                    />
+                                    <FormFieldError
+                                      message={medicineErrors.frequency}
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1.5 sm:col-span-2">
+                                    <Label
+                                      htmlFor={`prescription-medicine-${index}-duration`}
+                                      className="text-xs font-medium text-slate-600"
+                                    >
+                                      Duration
+                                    </Label>
+                                    <Input
+                                      id={`prescription-medicine-${index}-duration`}
+                                      value={medicine.duration}
+                                      onChange={(event) =>
+                                        handleMedicineChange(
+                                          index,
+                                          "duration",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="e.g. 7 days"
+                                      maxLength={MEDICINE_LIMITS.duration}
+                                      disabled={formDisabled}
+                                      aria-invalid={Boolean(
+                                        medicineErrors.duration,
+                                      )}
+                                    />
+                                    <FormFieldError
+                                      message={medicineErrors.duration}
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1.5 sm:col-span-2">
+                                    <Label
+                                      htmlFor={`prescription-medicine-${index}-instructions`}
+                                      className="text-xs font-medium text-slate-600"
+                                    >
+                                      Instructions
+                                    </Label>
+                                    <textarea
+                                      id={`prescription-medicine-${index}-instructions`}
+                                      value={medicine.instructions}
+                                      onChange={(event) =>
+                                        handleMedicineChange(
+                                          index,
+                                          "instructions",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="e.g. Take after meals with plenty of water."
+                                      maxLength={
+                                        MEDICINE_LIMITS.instructions
+                                      }
+                                      rows={2}
+                                      disabled={formDisabled}
+                                      aria-invalid={Boolean(
+                                        medicineErrors.instructions,
+                                      )}
+                                      className="min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+                                    />
+                                    <div className="flex items-center justify-between gap-3">
+                                      <FormFieldError
+                                        message={medicineErrors.instructions}
+                                      />
+                                      <span className="ml-auto text-xs text-slate-400">
+                                        {medicine.instructions.length}/
+                                        {MEDICINE_LIMITS.instructions}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
 
                       <div className="space-y-1.5">
                         <Label
-                          htmlFor="prescription-instructions"
+                          htmlFor="prescription-advice"
                           className="text-xs font-medium text-slate-600"
                         >
-                          Instructions
+                          Advice
                         </Label>
                         <textarea
-                          id="prescription-instructions"
-                          value={form.instructions}
+                          id="prescription-advice"
+                          value={form.advice}
+                          onChange={(event) =>
+                            handleFieldChange("advice", event.target.value)
+                          }
+                          placeholder="e.g. Complete the full course. Stay hydrated and return if fever persists."
+                          maxLength={ADVICE_LIMIT}
+                          rows={3}
+                          disabled={formDisabled}
+                          aria-invalid={Boolean(formErrors.advice)}
+                          className="min-h-20 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+                        />
+                        <div className="flex items-center justify-between gap-3">
+                          <FormFieldError message={formErrors.advice} />
+                          <span className="ml-auto text-xs text-slate-400">
+                            {form.advice.length}/{ADVICE_LIMIT}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="prescription-follow-up"
+                          className="text-xs font-medium text-slate-600"
+                        >
+                          Follow-up date{" "}
+                          <span className="font-normal text-slate-400">
+                            (optional)
+                          </span>
+                        </Label>
+                        <Input
+                          id="prescription-follow-up"
+                          type="date"
+                          value={form.followUpDate}
                           onChange={(event) =>
                             handleFieldChange(
-                              "instructions",
+                              "followUpDate",
                               event.target.value,
                             )
                           }
-                          placeholder="e.g. Take after meals with plenty of water."
-                          maxLength={TEXT_LIMITS.instructions}
-                          rows={4}
                           disabled={formDisabled}
-                          aria-invalid={Boolean(formErrors.instructions)}
-                          className="min-h-24 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
+                          aria-invalid={Boolean(formErrors.followUpDate)}
                         />
-                        <div className="flex items-center justify-between gap-3">
-                          <FormFieldError
-                            message={formErrors.instructions}
-                          />
-                          <span className="ml-auto text-xs text-slate-400">
-                            {form.instructions.length}/
-                            {TEXT_LIMITS.instructions}
-                          </span>
-                        </div>
+                        <FormFieldError message={formErrors.followUpDate} />
                       </div>
 
                       {submitError && (
@@ -1320,8 +1479,9 @@ export function OperatorPrescriptions() {
 
                       <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-xs leading-5 text-slate-500">
-                          All fields are required. The prescription is linked
-                          to the selected appointment.
+                          Diagnosis, at least one medicine, and advice are
+                          required. Follow-up date is optional. The prescription
+                          is linked to the selected appointment.
                         </p>
                         <Button
                           type="submit"
@@ -1352,9 +1512,10 @@ export function OperatorPrescriptions() {
                   aria-hidden="true"
                 />
                 <p className="leading-6">
-                  Prescription history and appointment ownership are verified
-                  by the backend from your doctor session. Doctor and patient
-                  identifiers are never supplied by the browser.
+                  Prescription history, single-prescription access, PDF
+                  downloads, and appointment ownership are verified by the
+                  backend from your doctor session. Doctor, patient, and
+                  appointment identifiers are never supplied by the browser.
                 </p>
               </div>
             </div>
@@ -1393,9 +1554,7 @@ export function OperatorPrescriptions() {
                     <PrescriptionCard
                       key={prescription._id}
                       prescription={prescription}
-                      appointment={appointmentById.get(
-                        prescription.appointment,
-                      )}
+                      pdfBaseUrl="/api/v1/doctor/prescriptions"
                     />
                   ))
                 )}

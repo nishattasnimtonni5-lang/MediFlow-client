@@ -6,21 +6,18 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
   CheckCircle2,
   CircleAlert,
-  Clock,
   FileText,
   Pill,
   RefreshCw,
   ShieldCheck,
   Stethoscope,
   X,
-  type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -36,22 +33,14 @@ import {
   MetricCard,
   PageHeading,
 } from "@/components/dashboard/dashboard-ui";
+import { PrescriptionCard } from "@/components/prescriptions/prescription-card";
+import {
+  formatDateValue,
+  normalizePrescription,
+  type Prescription,
+  type RawPrescription,
+} from "@/lib/prescriptions";
 import { cn } from "@/lib/utils";
-
-interface Prescription {
-  _id: string;
-  appointment: string;
-  doctor: string;
-  doctorId: string;
-  patient: string;
-  medicineName: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-  instructions: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -72,36 +61,6 @@ class ApiRequestError extends Error {
     this.name = "ApiRequestError";
     this.status = status;
   }
-}
-
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function formatShortDate(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
 }
 
 function toErrorState(error: unknown): ErrorState {
@@ -181,33 +140,8 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function fetchPatientPrescriptions(): Promise<Prescription[]> {
-  const data = await requestApi<Prescription[]>("/api/v1/prescriptions");
-  return Array.isArray(data) ? data : [];
-}
-
-function InfoTile({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <Icon
-        className="mt-0.5 size-4 shrink-0 text-teal-600"
-        aria-hidden="true"
-      />
-      <div className="min-w-0">
-        <dt className="text-xs font-medium text-slate-500">{label}</dt>
-        <dd className="mt-0.5 break-words text-sm font-medium text-slate-800">
-          {value}
-        </dd>
-      </div>
-    </div>
-  );
+  const data = await requestApi<RawPrescription[]>("/api/v1/prescriptions");
+  return Array.isArray(data) ? data.map(normalizePrescription) : [];
 }
 
 function ErrorPanel({
@@ -255,80 +189,6 @@ function ErrorPanel({
         </div>
       </div>
     </div>
-  );
-}
-
-function PrescriptionCard({
-  prescription,
-}: {
-  prescription: Prescription;
-}) {
-  return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-            <Pill className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold text-slate-900">
-                {prescription.medicineName}
-              </h3>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                Dosage: {prescription.dosage}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {prescription.createdAt
-                ? `Prescribed ${formatDateTime(prescription.createdAt)}`
-                : "Prescribed date unavailable"}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
-        <InfoTile
-          icon={Clock}
-          label="Frequency"
-          value={prescription.frequency}
-        />
-        <InfoTile
-          icon={CalendarDays}
-          label="Duration"
-          value={prescription.duration}
-        />
-        <InfoTile
-          icon={Stethoscope}
-          label="Doctor ID"
-          value={prescription.doctorId || "Unavailable"}
-        />
-        <InfoTile
-          icon={FileText}
-          label="Appointment reference"
-          value={
-            <span className="break-all font-mono text-xs text-slate-700">
-              {prescription.appointment}
-            </span>
-          }
-        />
-      </dl>
-
-      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Instructions
-        </p>
-        <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-700">
-          {prescription.instructions}
-        </p>
-      </div>
-
-      <p className="mt-3 break-all border-t border-slate-100 pt-3 text-xs text-slate-500">
-        Prescription ID:{" "}
-        <span className="font-mono text-slate-600">{prescription._id}</span>
-      </p>
-    </article>
   );
 }
 
@@ -401,7 +261,8 @@ function PrescriptionsEmptyState() {
         </h2>
         <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">
           Prescriptions issued by your doctors will appear here with the
-          medicine, dosage, and instructions.
+          diagnosis, medicines, dosage, advice, follow-up date, and a
+          downloadable PDF.
         </p>
       </CardContent>
     </Card>
@@ -499,9 +360,13 @@ export function PatientPrescriptions() {
   const medicineCount = useMemo(
     () =>
       new Set(
-        prescriptions.map((prescription) =>
-          prescription.medicineName.trim().toLowerCase(),
-        ),
+        prescriptions
+          .flatMap((prescription) =>
+            prescription.medicines.map((medicine) =>
+              medicine.name.trim().toLowerCase(),
+            ),
+          )
+          .filter(Boolean),
       ).size,
     [prescriptions],
   );
@@ -510,7 +375,9 @@ export function PatientPrescriptions() {
     () =>
       new Set(
         prescriptions
-          .map((prescription) => prescription.doctorId.trim())
+          .map((prescription) =>
+            (prescription.doctorDetails?.doctorId || prescription.doctorId).trim(),
+          )
           .filter(Boolean),
       ).size,
     [prescriptions],
@@ -538,7 +405,7 @@ export function PatientPrescriptions() {
       <PageHeading
         eyebrow="Care"
         title="My Prescriptions"
-        description="Review the prescriptions issued to you by your doctors, including medicines, dosages, and instructions."
+        description="Review the prescriptions issued to you by your doctors, including diagnoses, multiple medicines, advice, follow-up dates, and downloadable PDFs."
         actions={
           <Button
             type="button"
@@ -616,7 +483,7 @@ export function PatientPrescriptions() {
               label="Latest prescription"
               value={
                 latestPrescription?.createdAt
-                  ? formatShortDate(latestPrescription.createdAt)
+                  ? formatDateValue(latestPrescription.createdAt)
                   : "—"
               }
               detail="Most recently issued prescription"
@@ -648,6 +515,7 @@ export function PatientPrescriptions() {
                     <PrescriptionCard
                       key={prescription._id}
                       prescription={prescription}
+                      pdfBaseUrl="/api/v1/prescriptions"
                     />
                   ))}
                 </CardContent>
@@ -660,9 +528,10 @@ export function PatientPrescriptions() {
                 aria-hidden="true"
               />
               <p className="leading-6">
-                Your prescription history is scoped to the patient account
-                verified from your session. Prescriptions belonging to other
-                patients are never requested or displayed.
+                Your prescription history, single-prescription view, and PDF
+                downloads are scoped to the patient account verified from your
+                session. Prescriptions belonging to other patients are never
+                requested or displayed.
               </p>
             </div>
           </div>

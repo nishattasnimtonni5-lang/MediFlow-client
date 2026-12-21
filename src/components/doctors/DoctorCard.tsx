@@ -13,6 +13,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/components/ui/avatar";
+import { WishlistButton } from "@/components/wishlist/wishlist-button";
 import type { PublicDoctor } from "@/lib/doctors";
 import { cn } from "@/lib/utils";
 
@@ -51,50 +52,54 @@ export function TopDoctorCard({
     .join(" · ");
 
   return (
-    <Link
-      href={detailsHrefFor(doctor)}
-      className={cn(
-        "group flex h-full flex-col rounded-lg border border-slate-200/90 bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600",
-        className,
-      )}
-    >
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-slate-100 bg-slate-50">
-        {doctor.profileImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={doctor.profileImage}
-            alt={doctor.name || "Doctor"}
-            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-teal-50/70 to-slate-100/90 text-teal-700">
-            <span className="flex size-16 items-center justify-center rounded-full bg-white text-xl font-bold text-teal-700 shadow-xs ring-1 ring-teal-100">
-              {initialsFor(doctor.name)}
-            </span>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-              <Stethoscope className="size-3.5 text-teal-600" aria-hidden="true" />
-              Verified Specialist
-            </span>
-          </div>
-        )}
-      </div>
+    <div className={cn("group relative h-full", className)}>
+      <Link
+        href={detailsHrefFor(doctor)}
+        className="flex h-full flex-col rounded-lg border border-slate-200/90 bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+      >
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+          {doctor.profileImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={doctor.profileImage}
+              alt={doctor.name || "Doctor"}
+              className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-teal-50/70 to-slate-100/90 text-teal-700">
+              <span className="flex size-16 items-center justify-center rounded-full bg-white text-xl font-bold text-teal-700 shadow-xs ring-1 ring-teal-100">
+                {initialsFor(doctor.name)}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                <Stethoscope className="size-3.5 text-teal-600" aria-hidden="true" />
+                Verified Specialist
+              </span>
+            </div>
+          )}
+        </div>
 
-      <div className="mt-3.5 flex flex-1 flex-col">
-        <h3 className="truncate text-base font-bold text-slate-900 transition-colors group-hover:text-teal-700">
-          {doctor.name || "Specialist"}
-        </h3>
-        <p className="mt-1 line-clamp-2 text-sm font-medium text-rose-700">
-          {doctor.specialization
-            ? `${doctor.specialization} Specialist`
-            : "Medical Specialist"}
-        </p>
-        {detailsSummary && (
-          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
-            {detailsSummary}
+        <div className="mt-3.5 flex flex-1 flex-col">
+          <h3 className="truncate pr-9 text-base font-bold text-slate-900 transition-colors group-hover:text-teal-700">
+            {doctor.name || "Specialist"}
+          </h3>
+          <p className="mt-1 line-clamp-2 text-sm font-medium text-rose-700">
+            {doctor.specialization
+              ? `${doctor.specialization} Specialist`
+              : "Medical Specialist"}
           </p>
-        )}
-      </div>
-    </Link>
+          {detailsSummary && (
+            <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+              {detailsSummary}
+            </p>
+          )}
+        </div>
+      </Link>
+      <WishlistButton
+        doctorId={doctor.doctorId}
+        doctorName={doctor.name}
+        className="absolute right-6 top-6 z-10"
+      />
+    </div>
   );
 }
 
@@ -170,6 +175,11 @@ export function DoctorCard({
             </p>
           )}
         </div>
+        <WishlistButton
+          doctorId={doctor.doctorId}
+          doctorName={doctor.name}
+          className="shrink-0"
+        />
       </div>
 
       {!compact && doctor.bio && (

@@ -1,9 +1,5 @@
 import type { NextConfig } from "next";
 
-const apiBaseUrl = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
@@ -22,7 +18,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/v1/:path*",
-        destination: `${apiBaseUrl}/api/v1/:path*`,
+        destination: "http://localhost:5001/api/v1/:path*",
       },
     ];
   },

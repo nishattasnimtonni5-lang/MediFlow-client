@@ -16,6 +16,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { bookingHrefFor } from "@/components/doctors/DoctorCard";
+import { WishlistButton } from "@/components/wishlist/wishlist-button";
 import { fetchDoctorDetailsByDoctorId } from "@/lib/doctors";
 
 export const metadata: Metadata = {
@@ -230,13 +231,20 @@ async function DoctorDetailsContent({
             </div>
 
             <div className="mt-6 flex flex-col items-center border-t border-slate-100 pt-5 text-center sm:max-w-md">
-              <Link
-                href={bookingHrefFor(doctor)}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-emerald-600 px-6 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-              >
-                <SquarePen className="size-4" aria-hidden="true" />
-                Book Appointment
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href={bookingHrefFor(doctor)}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-emerald-600 px-6 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                >
+                  <SquarePen className="size-4" aria-hidden="true" />
+                  Book Appointment
+                </Link>
+                <WishlistButton
+                  doctorId={doctor.doctorId}
+                  doctorName={doctor.name}
+                  variant="button"
+                />
+              </div>
 
               {doctor.phone ? (
                 <>

@@ -1,4 +1,5 @@
 import {
+  Bookmark,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
@@ -67,13 +68,20 @@ export function PatientOverview() {
           Open a dedicated section for consultations, payments, or your account
           details.
         </p>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <QuickLink
             href="/dashboard/patient/appointments"
             title="My Appointments"
             description="Review upcoming and completed consultations, statuses, and cancellation eligibility."
             icon={CalendarDays}
             status="pending"
+          />
+          <QuickLink
+            href="/dashboard/patient/saved-specialists"
+            title="Saved Specialists"
+            description="Bookmark preferred specialists and quickly book them again for follow-up care."
+            icon={Bookmark}
+            status="available"
           />
           <QuickLink
             href="/dashboard/patient/payments"

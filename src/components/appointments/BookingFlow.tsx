@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  CalendarCheck2,
-  CheckCircle2,
   CircleAlert,
   Clock,
   CreditCard,
@@ -181,45 +179,28 @@ async function fetchSlots(
   }
 }
 
-async function bookAppointment(
+/**
+ * Creates a Stripe Checkout Session via the backend and redirects the browser
+ * to the Stripe-hosted payment page.  The consultation fee is never sent by
+ * the client — the backend reads it from the slot/doctor record in MongoDB.
+ */
+async function initiateStripeCheckout(
   slot: Slot,
   doctorId: string,
   date: string,
 ): Promise<void> {
   const body = JSON.stringify({
-    slot: slot._id,
+    slotId: slot._id,
     mode: slot.mode ?? "In-Person",
     doctorId,
     date,
   });
-  try {
-    await requestApi<unknown>("/api/v1/appointments", {
-      method: "POST",
-      body,
-    });
-    return;
-  } catch (error) {
-    const status =
-      error instanceof ApiRequestError ? error.status : 0;
-    if (
-      status !== 0 &&
-      status !== 401 &&
-      status !== 403 &&
-      status !== 404 &&
-      status !== 500 &&
-      status !== 502 &&
-      status !== 503 &&
-      status !== 504
-    ) {
-      throw error;
-    }
-    // The care server may reject this session or be unavailable. Complete the
-    // booking through the session-authenticated MediFlow fallback route.
-    await requestInternalApi<unknown>("/api/appointments", {
-      method: "POST",
-      body,
-    });
-  }
+  const data = await requestApi<{ url: string; appointmentId: string }>(
+    "/api/v1/payments/checkout",
+    { method: "POST", body },
+  );
+  // Hard redirect to Stripe-hosted checkout — we leave the app here
+  window.location.href = data.url;
 }
 
 /**
@@ -245,7 +226,6 @@ export function BookingFlow({
   const [slotsLoading, setSlotsLoading] = useState(true);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [isBooking, setIsBooking] = useState(false);
-  const [bookedSlotId, setBookedSlotId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const slotsRequestRef = useRef(0);
 
@@ -323,9 +303,8 @@ export function BookingFlow({
     setIsBooking(true);
     setFeedback(null);
     try {
-      await bookAppointment(selectedSlot, doctor.doctorId, selectedSlot.date ?? selectedDate);
-      setBookedSlotId(selectedSlot._id);
-      setSelectedSlot(null);
+      await initiateStripeCheckout(selectedSlot, doctor.doctorId, selectedSlot.date ?? selectedDate);
+      // No state update here — the browser navigates away to Stripe
     } catch (error) {
       const status =
         typeof (error as { status?: number }).status === "number"
@@ -443,27 +422,6 @@ export function BookingFlow({
                 className="mt-4 inline-flex h-10 items-center rounded-xl border border-amber-300 bg-white px-4 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100/60"
               >
                 Go to your dashboard
-              </Link>
-            </div>
-          </div>
-        </section>
-      ) : bookedSlotId ? (
-        <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 text-sm text-emerald-900">
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <div>
-              <p className="font-semibold">Booking confirmed</p>
-              <p className="mt-1 leading-6 text-emerald-900/85">
-                Your consultation with {doctor.name} is booked and the
-                consultation fee is settled at confirmation. You can review
-                details and receipts from your appointments page.
-              </p>
-              <Link
-                href="/appointments"
-                className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-teal-700"
-              >
-                <CalendarCheck2 className="size-4" aria-hidden="true" />
-                View my appointments
               </Link>
             </div>
           </div>
@@ -609,9 +567,9 @@ export function BookingFlow({
               </dl>
               <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-teal-900/80">
                 <CreditCard className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                The consultation fee is charged when the care server confirms
-                the booking. Transaction receipts appear under Payments once the
-                transactions API is live.
+                You will be redirected to the Stripe-hosted payment page to
+                complete the consultation fee securely. Your appointment is
+                confirmed only after payment succeeds.
               </p>
               <button
                 type="button"
@@ -622,9 +580,9 @@ export function BookingFlow({
                 {isBooking ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <CalendarCheck2 className="size-4" aria-hidden="true" />
+                  <CreditCard className="size-4" aria-hidden="true" />
                 )}
-                {isBooking ? "Confirming booking..." : "Pay and confirm booking"}
+                {isBooking ? "Redirecting to payment…" : "Pay with Stripe"}
               </button>
             </div>
           )}

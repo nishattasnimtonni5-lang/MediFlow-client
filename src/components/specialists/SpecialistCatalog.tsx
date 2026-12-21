@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Stethoscope } from "lucide-react";
+import { Bookmark, Stethoscope } from "lucide-react";
 import { DoctorCard } from "@/components/doctors/DoctorCard";
 import { DEPARTMENTS } from "@/lib/departments";
 import {
@@ -72,6 +72,15 @@ export default async function SpecialistCatalog({
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+      <div className="mb-4 flex justify-end">
+        <Link
+          href="/saved-specialists"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:border-teal-200 hover:bg-teal-50/60 hover:text-teal-800"
+        >
+          <Bookmark className="size-4" aria-hidden="true" />
+          Saved specialists
+        </Link>
+      </div>
       <form
         method="get"
         action="/specialists"

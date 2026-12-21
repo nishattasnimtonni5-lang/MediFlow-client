@@ -2,10 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { ObjectId } from "mongodb";
 import { auth } from "@/lib/auth";
+import {
+  BookingConflictError,
+  RouteError,
+  findOverlappingActiveAppointment,
+  withSlotLocks,
+} from "@/lib/booking-concurrency";
 import { getMediFlowDb } from "@/lib/mongodb";
 
 interface SlotDocument {
   _id: ObjectId;
+  doctor?: unknown;
   doctorId?: string;
   date?: string;
   startTime?: string;
@@ -16,7 +23,7 @@ interface SlotDocument {
 }
 
 interface DoctorDocument {
-  _id: unknown;
+  _id: ObjectId;
   doctorId?: string;
   consultationFee?: number;
   isVerified?: boolean;
@@ -24,10 +31,10 @@ interface DoctorDocument {
 }
 
 interface AppointmentDocument {
-  patient: string;
+  patient: ObjectId | string;
   doctor: unknown;
   doctorId: string;
-  slot: string;
+  slot: ObjectId | string;
   date: string;
   startTime: string;
   endTime: string;
@@ -45,6 +52,8 @@ const OBJECT_ID_PATTERN = /^[a-f0-9]{24}$/i;
 interface BookingBody {
   slot?: unknown;
   mode?: unknown;
+  date?: unknown;
+  doctorId?: unknown;
 }
 
 /**
@@ -75,9 +84,13 @@ export async function GET() {
 
   try {
     const db = await getMediFlowDb();
+    const patientIds: (string | ObjectId)[] = [session.user.id];
+    if (OBJECT_ID_PATTERN.test(session.user.id)) {
+      patientIds.push(new ObjectId(session.user.id));
+    }
     const rawAppointments = await db
       .collection<Record<string, unknown>>("appointments")
-      .find({ patient: session.user.id })
+      .find({ patient: { $in: patientIds } })
       .sort({ createdAt: -1 })
       .limit(100)
       .toArray();
@@ -145,11 +158,20 @@ export async function GET() {
     const data = rawAppointments.map((appointment) => ({
       _id: String(appointment._id ?? ""),
       patient:
-        typeof appointment.patient === "string" ? appointment.patient : "",
+        appointment.patient instanceof ObjectId
+          ? appointment.patient.toHexString()
+          : typeof appointment.patient === "string"
+            ? appointment.patient
+            : "",
       doctor: resolveDoctor(appointment),
       doctorId:
         typeof appointment.doctorId === "string" ? appointment.doctorId : "",
-      slot: typeof appointment.slot === "string" ? appointment.slot : null,
+      slot:
+        appointment.slot instanceof ObjectId
+          ? appointment.slot.toHexString()
+          : typeof appointment.slot === "string"
+            ? appointment.slot
+            : null,
       date: typeof appointment.date === "string" ? appointment.date : "",
       startTime:
         typeof appointment.startTime === "string" ? appointment.startTime : "",
@@ -238,24 +260,43 @@ export async function POST(request: NextRequest) {
     (SLOT_MODES as readonly string[]).includes(body.mode)
       ? body.mode
       : null;
+  const requestedDate =
+    typeof body.date === "string" ? body.date.trim() : "";
+  const requestedDoctorId =
+    typeof body.doctorId === "string" ? body.doctorId.trim() : "";
 
   try {
     const db = await getMediFlowDb();
     const slotsCollection = db.collection<SlotDocument>("slots");
     const doctorsCollection = db.collection<DoctorDocument>("doctors");
+    const appointmentsCollection =
+      db.collection<AppointmentDocument>("appointments");
 
-    const slot = await slotsCollection.findOne({
+    const initialSlot = await slotsCollection.findOne({
       _id: new ObjectId(slotId),
     });
-    if (!slot) {
+    if (!initialSlot) {
       return NextResponse.json(
         { success: false, message: "The selected slot no longer exists." },
         { status: 404 },
       );
     }
 
+    if (
+      requestedDoctorId &&
+      initialSlot.doctorId !== requestedDoctorId
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Slot does not belong to the specified doctor",
+        },
+        { status: 409 },
+      );
+    }
+
     const doctor = await doctorsCollection.findOne({
-      doctorId: slot.doctorId,
+      doctorId: initialSlot.doctorId,
       isVerified: true,
       isSuspended: { $ne: true },
     });
@@ -269,21 +310,174 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Claim the slot first: the conditional update guarantees only one patient
-    // can ever book a given slot, even under concurrent requests.
-    const claimedSlot = await slotsCollection.findOneAndUpdate(
-      { _id: slot._id, isBooked: { $ne: true } },
-      {
-        $set: {
-          isBooked: true,
-          bookedBy: session.user.id,
-          bookedAt: new Date(),
-          updatedAt: new Date(),
-        },
-      },
-      { returnDocument: "after" },
-    );
-    if (!claimedSlot) {
+    const initialDate =
+      typeof initialSlot.date === "string" ? initialSlot.date.trim() : "";
+    if (!initialDate) {
+      return NextResponse.json(
+        { success: false, message: "The selected slot no longer exists." },
+        { status: 404 },
+      );
+    }
+
+    const data = await withSlotLocks(db, doctor._id, [initialDate], async () => {
+      // Re-read under the cross-repo doctor/date lock so booking decisions use
+      // fresh slot state and share the same serialization as the Express API.
+      const slot = await slotsCollection.findOne({
+        _id: new ObjectId(slotId),
+      });
+      if (!slot) {
+        throw new RouteError(404, "The selected slot no longer exists.");
+      }
+
+      const slotDate = typeof slot.date === "string" ? slot.date.trim() : "";
+      const slotStart =
+        typeof slot.startTime === "string" ? slot.startTime.trim() : "";
+      const slotEnd =
+        typeof slot.endTime === "string" ? slot.endTime.trim() : "";
+
+      if (!slotDate || !slotStart || !slotEnd) {
+        throw new BookingConflictError(
+          "The selected slot is no longer available.",
+        );
+      }
+
+      if (slot.doctorId !== doctor.doctorId) {
+        throw new BookingConflictError(
+          "Slot does not match the selected doctor.",
+        );
+      }
+
+      const slotDoctorRef = slot.doctor;
+      if (slotDoctorRef instanceof ObjectId) {
+        if (!slotDoctorRef.equals(doctor._id)) {
+          throw new BookingConflictError(
+            "Slot does not match the selected doctor.",
+          );
+        }
+      } else if (
+        typeof slotDoctorRef === "string" &&
+        OBJECT_ID_PATTERN.test(slotDoctorRef) &&
+        slotDoctorRef.toLowerCase() !== doctor._id.toHexString()
+      ) {
+        throw new BookingConflictError(
+          "Slot does not match the selected doctor.",
+        );
+      }
+
+      if (slotDate !== initialDate) {
+        throw new BookingConflictError(
+          "The selected slot changed while booking was being prepared. Please try again.",
+        );
+      }
+
+      if (requestedDate && requestedDate !== slotDate) {
+        throw new RouteError(
+          400,
+          "The selected date does not match the slot date",
+        );
+      }
+
+      if (slot.isBooked) {
+        throw new BookingConflictError(
+          "This slot was just booked by another patient. Please pick a different time.",
+        );
+      }
+
+      const slotMode =
+        typeof slot.mode === "string" &&
+        (SLOT_MODES as readonly string[]).includes(slot.mode)
+          ? (slot.mode as (typeof SLOT_MODES)[number])
+          : "In-Person";
+      const mode = requestedMode ?? slotMode;
+      const now = new Date();
+      const patientId = OBJECT_ID_PATTERN.test(session.user.id)
+        ? new ObjectId(session.user.id)
+        : session.user.id;
+
+      const dbSession = db.client.startSession();
+      try {
+        return await dbSession.withTransaction(async () => {
+          const conflict = await findOverlappingActiveAppointment(db, {
+            doctor: doctor._id,
+            date: slotDate,
+            startTime: slotStart,
+            endTime: slotEnd,
+            session: dbSession,
+          });
+          if (conflict) {
+            throw new BookingConflictError(
+              "This doctor already has an overlapping booking for the selected date and time. Please choose another slot.",
+            );
+          }
+
+          // Claim conditionally inside the transaction so a slot flag drift or
+          // concurrent path cannot leave an appointment without the slot.
+          const claimedSlot = await slotsCollection.findOneAndUpdate(
+            { _id: slot._id, isBooked: { $ne: true } },
+            {
+              $set: {
+                isBooked: true,
+                bookedBy: session.user.id,
+                bookedAt: now,
+                updatedAt: now,
+              },
+            },
+            { returnDocument: "after", session: dbSession },
+          );
+          if (!claimedSlot) {
+            throw new BookingConflictError(
+              "This slot was just booked by another patient. Please pick a different time.",
+            );
+          }
+
+          const appointment: AppointmentDocument = {
+            patient: patientId,
+            doctor: doctor._id,
+            doctorId: slot.doctorId ?? doctor.doctorId ?? "",
+            slot: slot._id,
+            date: slotDate,
+            startTime: slotStart,
+            endTime: slotEnd,
+            consultationFee:
+              typeof slot.consultationFee === "number" &&
+              slot.consultationFee > 0
+                ? slot.consultationFee
+                : (doctor.consultationFee ?? 0),
+            mode,
+            status: "Pending",
+            attendance: "Pending",
+            createdAt: now,
+            updatedAt: now,
+          };
+
+          const result = await appointmentsCollection.insertOne(appointment, {
+            session: dbSession,
+          });
+
+          return {
+            _id: result.insertedId.toString(),
+            ...appointment,
+          };
+        });
+      } finally {
+        await dbSession.endSession();
+      }
+    });
+
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    if (error instanceof RouteError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: error.statusCode },
+      );
+    }
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -293,43 +487,6 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       );
     }
-
-    const mode = requestedMode
-      ?? (SLOT_MODES as readonly string[]).includes(slot.mode ?? "")
-        ? (requestedMode ?? slot.mode ?? "In-Person")
-        : "In-Person";
-
-    const appointment: AppointmentDocument = {
-      patient: session.user.id,
-      doctor: doctor._id,
-      doctorId: slot.doctorId ?? doctor.doctorId ?? "",
-      slot: slotId,
-      date: slot.date ?? "",
-      startTime: slot.startTime ?? "",
-      endTime: slot.endTime ?? "",
-      consultationFee:
-        typeof slot.consultationFee === "number" && slot.consultationFee > 0
-          ? slot.consultationFee
-          : (doctor.consultationFee ?? 0),
-      mode,
-      status: "Pending",
-      attendance: "Pending",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    const result = await db
-      .collection<AppointmentDocument>("appointments")
-      .insertOne(appointment);
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        _id: result.insertedId.toString(),
-        ...appointment,
-      },
-    });
-  } catch (error) {
     console.error("Appointment booking fallback failed:", error);
     return NextResponse.json(
       {

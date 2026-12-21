@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { ObjectId } from "mongodb";
 import { auth } from "@/lib/auth";
+import {
+  RouteError,
+  findOverlappingActiveAppointment,
+  findOverlappingSlot,
+  withSlotLocks,
+} from "@/lib/booking-concurrency";
 import { getMediFlowDb } from "@/lib/mongodb";
 
 interface SlotDocument {
@@ -209,26 +215,68 @@ export async function POST(request: NextRequest) {
       return doctorSession.response;
     }
     const { db, doctor } = doctorSession;
-    const now = new Date();
-    const slot = {
-      doctor: doctor._id,
-      doctorId: doctor.doctorId,
-      date,
-      startTime,
-      endTime,
-      consultationFee,
-      mode,
-      isBooked: false,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const result = await db.collection("slots").insertOne(slot);
+    const data = await withSlotLocks(db, doctor._id, [date], async () => {
+      const existingSlot = await findOverlappingSlot(db, {
+        doctor: doctor._id,
+        date,
+        startTime,
+        endTime,
+      });
+      if (existingSlot) {
+        if (
+          existingSlot.startTime === startTime &&
+          existingSlot.endTime === endTime
+        ) {
+          throw new RouteError(
+            409,
+            "A slot already exists for this doctor at the same date and time",
+          );
+        }
+        throw new RouteError(
+          409,
+          `Slot overlaps with an existing slot (${existingSlot.startTime}-${existingSlot.endTime})`,
+        );
+      }
 
-    return NextResponse.json({
-      success: true,
-      data: { _id: result.insertedId.toString(), ...slot },
+      const appointmentConflict = await findOverlappingActiveAppointment(db, {
+        doctor: doctor._id,
+        date,
+        startTime,
+        endTime,
+      });
+      if (appointmentConflict) {
+        throw new RouteError(
+          409,
+          "This slot overlaps an existing appointment for this doctor. Please choose another time.",
+        );
+      }
+
+      const now = new Date();
+      const slot = {
+        doctor: doctor._id,
+        doctorId: doctor.doctorId,
+        date,
+        startTime,
+        endTime,
+        consultationFee,
+        mode,
+        isBooked: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const result = await db.collection("slots").insertOne(slot);
+
+      return { _id: result.insertedId.toString(), ...slot };
     });
+
+    return NextResponse.json({ success: true, data });
   } catch (error) {
+    if (error instanceof RouteError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: error.statusCode },
+      );
+    }
     if (
       typeof error === "object" &&
       error !== null &&

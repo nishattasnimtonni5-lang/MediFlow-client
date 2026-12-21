@@ -11,6 +11,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   BadgeCheck,
+  Bookmark,
   CalendarClock,
   CalendarDays,
   ChevronRight,
@@ -81,6 +82,11 @@ const NAVIGATION: Record<DashboardRole, NavItem[]> = {
       href: "/dashboard/patient/appointments",
       label: "My Appointments",
       icon: CalendarDays,
+    },
+    {
+      href: "/dashboard/patient/saved-specialists",
+      label: "Saved Specialists",
+      icon: Bookmark,
     },
     {
       href: "/dashboard/patient/prescriptions",
