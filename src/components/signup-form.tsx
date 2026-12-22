@@ -31,6 +31,21 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   const [role, setRole] = useState("patient")
   const [errorMessage, setErrorMessage] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
+
+  const handleGoogleSignUp = async () => {
+    setErrorMessage("")
+    setIsGoogleLoading(true)
+    try {
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+      })
+    } catch {
+      setErrorMessage("Google sign-up failed. Please try again.")
+      setIsGoogleLoading(false)
+    }
+  }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -50,8 +65,18 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       return
     }
 
-    if (password.length < 8) {
-      setErrorMessage("Password must be at least 8 characters long")
+    if (password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters long")
+      return
+    }
+
+    if (!/[A-Z]/.test(password)) {
+      setErrorMessage("Password must contain at least one uppercase letter")
+      return
+    }
+
+    if (!/[a-z]/.test(password)) {
+      setErrorMessage("Password must contain at least one lowercase letter")
       return
     }
 
@@ -222,11 +247,11 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 id="password"
                 name="password"
                 type="password"
-                minLength={8}
+                minLength={6}
                 required
               />
               <FieldDescription>
-                Must be at least 8 characters long.
+                Must be at least 6 characters with at least one uppercase and one lowercase letter.
               </FieldDescription>
             </Field>
 
@@ -296,11 +321,11 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 id="password"
                 name="password"
                 type="password"
-                minLength={8}
+                minLength={6}
                 required
               />
               <FieldDescription>
-                Must be at least 8 characters long.
+                Must be at least 6 characters with at least one uppercase and one lowercase letter.
               </FieldDescription>
             </Field>
 
@@ -347,12 +372,17 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
             )}
 
             <Field>
-              <Button type="submit" disabled={isLoading}>
+              <Button type="submit" disabled={isLoading || isGoogleLoading}>
                 {isLoading ? "Creating Account..." : "Create Account"}
               </Button>
 
-              <Button variant="outline" type="button">
-                Sign up with Google
+              <Button
+                variant="outline"
+                type="button"
+                disabled={isLoading || isGoogleLoading}
+                onClick={() => void handleGoogleSignUp()}
+              >
+                {isGoogleLoading ? "Redirecting..." : "Sign up with Google"}
               </Button>
 
               <FieldDescription className="px-6 text-center">

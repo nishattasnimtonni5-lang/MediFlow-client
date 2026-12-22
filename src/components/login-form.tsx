@@ -37,6 +37,21 @@ export function LoginForm({
   const [role, setRole] = useState<DashboardRole>("patient")
   const [errorMessage, setErrorMessage] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage("")
+    setIsGoogleLoading(true)
+    try {
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+      })
+    } catch {
+      setErrorMessage("Google sign-in failed. Please try again.")
+      setIsGoogleLoading(false)
+    }
+  }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -186,11 +201,16 @@ export function LoginForm({
                     {errorMessage}
                   </p>
                 )}
-                <Button type="submit" disabled={isLoading}>
+                <Button type="submit" disabled={isLoading || isGoogleLoading}>
                   {isLoading ? "Logging in..." : "Login"}
                 </Button>
-                <Button variant="outline" type="button">
-                  Login with Google
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={isLoading || isGoogleLoading}
+                  onClick={() => void handleGoogleSignIn()}
+                >
+                  {isGoogleLoading ? "Redirecting..." : "Login with Google"}
                 </Button>
                 <FieldDescription className="text-center">
                   Don&apos;t have an account? <Link href="/signup">Sign up</Link>

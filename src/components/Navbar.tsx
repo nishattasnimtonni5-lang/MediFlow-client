@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bot,
   CalendarCheck,
-  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
+  Stethoscope,
   User,
   X,
 } from "lucide-react";
@@ -24,13 +25,44 @@ import {
 } from "@/components/ui/dropdown-menu";
 import MediFlowLogo from "@/components/MediFlowLogo";
 import { authClient } from "@/lib/auth-client";
-import { dashboardHomeForRole } from "@/lib/dashboard";
+import { dashboardHomeForRole, DASHBOARD_ROLE_LABELS, isDashboardRole } from "@/lib/dashboard";
+import { cn } from "@/lib/utils";
 
+// ── toast helpers (no extra package needed) ──────────────────────────────────
+let _toastContainer: HTMLDivElement | null = null;
+
+function showToast(message: string, type: "success" | "error" = "success") {
+  if (typeof window === "undefined") return;
+  if (!_toastContainer) {
+    _toastContainer = document.createElement("div");
+    _toastContainer.setAttribute(
+      "style",
+      "position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;display:flex;flex-direction:column;gap:0.5rem;",
+    );
+    document.body.appendChild(_toastContainer);
+  }
+  const toast = document.createElement("div");
+  const bg = type === "success" ? "#0d9488" : "#dc2626";
+  toast.setAttribute(
+    "style",
+    `background:${bg};color:#fff;padding:0.6rem 1rem;border-radius:0.625rem;font-size:0.875rem;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.15);transition:opacity 0.3s;`,
+  );
+  toast.setAttribute("role", "status");
+  toast.textContent = message;
+  _toastContainer.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// ── nav links (assignment-required names and targets) ────────────────────────
 const navLinks = [
   { name: "Home", href: "/" },
-  { name: "About", href: "/about" },
-  { name: "Services", href: "/specialists" },
-  { name: "Contact", href: "/contact" },
+  { name: "Find Specialists", href: "/specialists" },
+  { name: "Clinics & Departments", href: "/departments" },
+  { name: "How It Works", href: "/#how-it-works" },
+  { name: "AI Health Assistant", href: "/dashboard/patient/ai-assistant" },
 ];
 
 export default function Navbar() {
@@ -41,11 +73,20 @@ export default function Navbar() {
 
   const { data: session, isPending } = authClient.useSession();
 
-  const userRole = (
-    session?.user as { role?: string | null } | undefined
-  )?.role;
+  const userRole = (session?.user as { role?: string | null } | undefined)?.role;
   const dashboardHref = dashboardHomeForRole(userRole);
   const profileHref = "/profile";
+
+  // human-readable role label for the badge
+  const roleBadgeLabel = isDashboardRole(userRole)
+    ? DASHBOARD_ROLE_LABELS[userRole]
+    : null;
+
+  // Doctor link in dropdown: "My Appointments" for patients, "Schedule Queue" for doctors
+  const appointmentLink =
+    userRole === "doctor"
+      ? { href: "/dashboard/operator/schedule", label: "Schedule Queue" }
+      : { href: "/appointments", label: "My Appointments" };
 
   const isLinkActive = (href: string) => {
     if (href === "/#how-it-works") {
@@ -58,23 +99,22 @@ export default function Navbar() {
   };
 
   const handleNavClick = (href: string) => {
-    if (href === "/#how-it-works") {
-      setActiveHash("#how-it-works");
-    } else {
-      setActiveHash("");
-    }
+    setActiveHash(href === "/#how-it-works" ? "#how-it-works" : "");
     setOpen(false);
   };
 
   const handleSignOut = async () => {
+    setOpen(false);
     try {
       await authClient.signOut();
+      showToast("You have been signed out successfully.");
     } catch {
-      // Continue to the public site even if the local sign-out request fails.
+      showToast("Session ended. You have been signed out.", "error");
     }
     router.push("/");
     router.refresh();
   };
+
   const userInitial =
     session?.user?.name?.charAt(0).toUpperCase() ||
     session?.user?.email?.charAt(0).toUpperCase() ||
@@ -87,36 +127,35 @@ export default function Navbar() {
           <MediFlowLogo />
         </div>
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden items-center gap-1 lg:flex"
-        >
+        {/* Desktop nav */}
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
           {navLinks.map((link) => {
             const active = isLinkActive(link.href);
+            const isAi = link.href.includes("ai-assistant");
             return (
               <Link
                 key={link.name}
                 href={link.href}
                 onClick={() => handleNavClick(link.href)}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                className={cn(
+                  "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-teal-50 text-teal-700 font-semibold"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-teal-700"
-                }`}
+                    ? "bg-teal-50 font-semibold text-teal-700"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-teal-700",
+                )}
               >
+                {isAi && <Bot className="size-4" aria-hidden="true" />}
                 {link.name}
               </Link>
             );
           })}
         </nav>
 
+        {/* Desktop auth area */}
         <div className="hidden items-center gap-3 lg:flex">
           {isPending ? (
-            <div
-              className="size-9 animate-pulse rounded-full bg-slate-100"
-              aria-hidden="true"
-            />
+            <div className="size-9 animate-pulse rounded-full bg-slate-100" aria-hidden="true" />
           ) : session ? (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -125,66 +164,60 @@ export default function Navbar() {
                 className="inline-flex size-10 items-center justify-center rounded-full p-0 ring-2 ring-teal-100 transition-all hover:bg-teal-50 hover:ring-teal-300"
               >
                 <Avatar className="size-9">
-                  <AvatarImage
-                    src={session.user.image || undefined}
-                    alt={session.user.name || "Patient"}
-                  />
+                  <AvatarImage src={session.user.image || undefined} alt={session.user.name || "User"} />
                   <AvatarFallback className="bg-teal-600 font-semibold text-white">
                     {userInitial}
                   </AvatarFallback>
                 </Avatar>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="w-56">
+
+              <DropdownMenuContent align="end" sideOffset={8} className="w-60">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="px-2 py-1.5">
-                    <div className="flex flex-col space-y-0.5">
+                    <div className="flex flex-col gap-1">
                       <p className="truncate text-sm font-semibold text-slate-900">
-                        {session.user.name || "Patient"}
+                        {session.user.name || "User"}
                       </p>
                       {session.user.email && (
                         <p className="truncate text-xs font-normal text-slate-500">
                           {session.user.email}
                         </p>
                       )}
+                      {/* ── Role badge ── */}
+                      {roleBadgeLabel && (
+                        <span className="mt-0.5 inline-flex w-fit items-center rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 ring-1 ring-teal-200">
+                          {roleBadgeLabel}
+                        </span>
+                      )}
                     </div>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
+
                 <DropdownMenuSeparator />
+
                 <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    render={
-                      <Link href={dashboardHref} className="cursor-pointer" />
-                    }
-                  >
+                  <DropdownMenuItem render={<Link href={dashboardHref} className="cursor-pointer" />}>
                     <LayoutDashboard className="size-4 text-teal-600" />
                     Dashboard
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    render={
-                      <Link href={profileHref} className="cursor-pointer" />
-                    }
-                  >
+                  <DropdownMenuItem render={<Link href={profileHref} className="cursor-pointer" />}>
                     <User className="size-4 text-teal-600" />
                     Profile
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    render={
-                      <Link href="/appointments" className="cursor-pointer" />
-                    }
-                  >
+                  <DropdownMenuItem render={<Link href={appointmentLink.href} className="cursor-pointer" />}>
                     <CalendarCheck className="size-4 text-teal-600" />
-                    My Appointments
+                    {appointmentLink.label}
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    render={
-                      <Link href="/medical-records" className="cursor-pointer" />
-                    }
-                  >
-                    <FileText className="size-4 text-teal-600" />
-                    Medical Records
-                  </DropdownMenuItem>
+                  {userRole === "patient" && (
+                    <DropdownMenuItem render={<Link href="/dashboard/patient/ai-assistant" className="cursor-pointer" />}>
+                      <Bot className="size-4 text-teal-600" />
+                      AI Health Assistant
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuGroup>
+
                 <DropdownMenuSeparator />
+
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     variant="destructive"
@@ -203,7 +236,7 @@ export default function Navbar() {
                 href="/signin"
                 className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700"
               >
-                Sign in
+                Login
               </Link>
               <Link
                 href="/signup"
@@ -215,6 +248,7 @@ export default function Navbar() {
           )}
         </div>
 
+        {/* Mobile hamburger */}
         <button
           type="button"
           className="inline-flex items-center justify-center rounded-lg p-2 text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
@@ -226,6 +260,7 @@ export default function Navbar() {
         </button>
       </div>
 
+      {/* Mobile drawer */}
       {open && (
         <div className="border-t border-slate-200 bg-white lg:hidden">
           <nav
@@ -234,18 +269,21 @@ export default function Navbar() {
           >
             {navLinks.map((link) => {
               const active = isLinkActive(link.href);
+              const isAi = link.href.includes("ai-assistant");
               return (
                 <Link
                   key={link.name}
                   href={link.href}
                   onClick={() => handleNavClick(link.href)}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                     active
-                      ? "bg-teal-50 text-teal-700 font-semibold"
-                      : "text-slate-700 hover:bg-slate-50 hover:text-teal-700"
-                  }`}
+                      ? "bg-teal-50 font-semibold text-teal-700"
+                      : "text-slate-700 hover:bg-slate-50 hover:text-teal-700",
+                  )}
                 >
+                  {isAi && <Bot className="size-4" aria-hidden="true" />}
                   {link.name}
                 </Link>
               );
@@ -254,66 +292,53 @@ export default function Navbar() {
             <div className="mt-3 border-t border-slate-200 pt-3">
               {session ? (
                 <div className="flex flex-col gap-1">
+                  {/* User info + role badge */}
                   <div className="mb-2 flex items-center gap-3 px-3 py-1.5">
                     <Avatar className="size-9 ring-2 ring-teal-100">
-                      <AvatarImage
-                        src={session.user.image || undefined}
-                        alt={session.user.name || "Patient"}
-                      />
+                      <AvatarImage src={session.user.image || undefined} alt={session.user.name || "User"} />
                       <AvatarFallback className="bg-teal-600 font-semibold text-white">
                         {userInitial}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900">
-                        {session.user.name || "Patient"}
+                        {session.user.name || "User"}
                       </p>
-                      {session.user.email && (
-                        <p className="truncate text-xs text-slate-500">
-                          {session.user.email}
-                        </p>
+                      {roleBadgeLabel && (
+                        <span className="inline-flex items-center rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 ring-1 ring-teal-200">
+                          {roleBadgeLabel}
+                        </span>
                       )}
                     </div>
                   </div>
 
-                  <Link
-                    href={dashboardHref}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700"
-                  >
+                  <Link href={dashboardHref} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
                     <LayoutDashboard className="size-4 text-teal-600" />
                     Dashboard
                   </Link>
-                  <Link
-                    href={profileHref}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700"
-                  >
+                  <Link href={profileHref} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
                     <User className="size-4 text-teal-600" />
                     Profile
                   </Link>
-                  <Link
-                    href="/appointments"
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700"
-                  >
+                  <Link href={appointmentLink.href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
                     <CalendarCheck className="size-4 text-teal-600" />
-                    My Appointments
+                    {appointmentLink.label}
                   </Link>
-                  <Link
-                    href="/medical-records"
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700"
-                  >
-                    <FileText className="size-4 text-teal-600" />
-                    Medical Records
-                  </Link>
+                  {userRole === "patient" && (
+                    <Link href="/dashboard/patient/ai-assistant" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
+                      <Bot className="size-4 text-teal-600" />
+                      AI Health Assistant
+                    </Link>
+                  )}
+                  {userRole === "doctor" && (
+                    <Link href="/specialists" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
+                      <Stethoscope className="size-4 text-teal-600" />
+                      Find Specialists
+                    </Link>
+                  )}
                   <button
                     type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      void handleSignOut();
-                    }}
+                    onClick={() => void handleSignOut()}
                     className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
                   >
                     <LogOut className="size-4" />
@@ -322,18 +347,10 @@ export default function Navbar() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-2 px-1">
-                  <Link
-                    href="/signin"
-                    onClick={() => setOpen(false)}
-                    className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                  >
-                    Sign in
+                  <Link href="/signin" onClick={() => setOpen(false)} className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                    Login
                   </Link>
-                  <Link
-                    href="/signup"
-                    onClick={() => setOpen(false)}
-                    className="inline-flex h-10 items-center justify-center rounded-lg bg-teal-600 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-700"
-                  >
+                  <Link href="/signup" onClick={() => setOpen(false)} className="inline-flex h-10 items-center justify-center rounded-lg bg-teal-600 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-700">
                     Register
                   </Link>
                 </div>

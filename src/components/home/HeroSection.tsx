@@ -1,13 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Building2,
-  CalendarCheck,
-  ShieldCheck,
-  Stethoscope,
-} from "lucide-react";
+import { Bot, CalendarCheck, ShieldCheck, Stethoscope } from "lucide-react";
 import { HeroSearch } from "@/components/home/HeroSearch";
+import { HeroPanel } from "@/components/home/HeroPanel";
+import { fetchFeaturedDoctors, fetchMediFlowMetrics } from "@/lib/doctors";
 
 const highlights = [
   { icon: Stethoscope, label: "Trusted Specialists" },
@@ -15,44 +10,73 @@ const highlights = [
   { icon: ShieldCheck, label: "Private & Secure" },
 ];
 
-export default function HeroSection() {
+/**
+ * Server component — fetches top doctors and live trust metrics so the right-
+ * side panel is populated with real data on first paint.
+ */
+export default async function HeroSection() {
+  // Both queries run in parallel; either failing silently degrades to empty state
+  const [doctors, metrics] = await Promise.all([
+    fetchFeaturedDoctors(6).catch(() => []),
+    fetchMediFlowMetrics().catch(() => ({
+      verifiedSpecialists: 0,
+      consultations: 0,
+      partnerClinics: 0,
+      satisfactionRate: "98.4%",
+    })),
+  ]);
+
+  const trustMetrics = [
+    {
+      value: `${metrics.consultations.toLocaleString("en-US")}+`,
+      label: "Consultations",
+    },
+    {
+      value: `${metrics.verifiedSpecialists.toLocaleString("en-US")}+`,
+      label: "Verified Specialists",
+    },
+    {
+      value: `${metrics.partnerClinics.toLocaleString("en-US")}+`,
+      label: "Partner Clinics",
+    },
+    { value: metrics.satisfactionRate, label: "Satisfaction Rate" },
+  ];
+
   return (
-    <section className="relative overflow-hidden bg-white py-14 sm:py-20 lg:py-24">
+    <section className="relative overflow-hidden bg-gradient-to-br from-teal-50/60 via-white to-white py-14 sm:py-20 lg:py-24">
+      {/* Subtle background grid */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-teal-50/70 via-teal-50/20 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(13,148,136,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(13,148,136,0.03)_1px,transparent_1px)] bg-[size:40px_40px]"
       />
+
       <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
+        {/* ── Left: headline + search ── */}
         <div className="flex flex-col items-start">
+          {/* Badge */}
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-teal-800">
             <ShieldCheck className="size-4 text-teal-600" aria-hidden="true" />
-            Modern Patient Healthcare Portal
+            Verified Specialists · Real-Time Guaranteed Slots
           </div>
-          <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
-            Your Health, <span className="text-teal-600">Our Priority.</span>
+
+          {/* Headline */}
+          <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]">
+            Intelligent Healthcare &{" "}
+            <span className="text-teal-600">Specialist Booking</span>
           </h1>
+
+          {/* Sub-headline */}
           <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Find trusted specialists, book appointments, and manage your
-            healthcare journey with ease.
+            Explore verified medical specialists, inspect guaranteed In-Person or
+            Online video slots, get instant AI triage guidance, and pay securely
+            with transparent clinical pricing.
           </p>
+
+          {/* Search bar */}
           <HeroSearch />
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link
-              href="/specialists"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-teal-700 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
-            >
-              Find a Doctor
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/departments"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-800 shadow-xs transition-all duration-200 hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
-            >
-              <Building2 className="size-4 text-teal-600" aria-hidden="true" />
-              Explore Departments
-            </Link>
-          </div>
-          <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-slate-100 pt-6">
+
+          {/* Highlight chips */}
+          <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6">
             {highlights.map((item) => {
               const Icon = item.icon;
               return (
@@ -68,18 +92,27 @@ export default function HeroSection() {
               );
             })}
           </div>
-        </div>
-        <div className="relative">
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 shadow-sm sm:p-4">
-            <Image
-              src="/images/hero-healthcare.jpg"
-              alt="MediFlow healthcare specialists reviewing digital patient care plans and appointment schedules"
-              width={1024}
-              height={768}
-              priority
-              className="h-auto w-full rounded-xl object-cover"
-            />
+
+          {/* Footer links */}
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
+            <Link
+              href="/dashboard/patient/ai-assistant"
+              className="inline-flex items-center gap-1.5 font-medium text-teal-700 transition-colors hover:text-teal-900"
+            >
+              <Bot className="size-4" aria-hidden="true" />
+              Unsure which specialist? Try AI Health Assistant
+            </Link>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="size-4 text-emerald-600" aria-hidden="true" />
+              SSL Verified Checkout
+            </span>
           </div>
+        </div>
+
+        {/* ── Right: live care coordination panel ── */}
+        <div className="w-full lg:max-w-md lg:justify-self-end">
+          <HeroPanel doctors={doctors} metrics={trustMetrics} />
         </div>
       </div>
     </section>
