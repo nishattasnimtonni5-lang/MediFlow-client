@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { ObjectId } from "mongodb";
-import { auth } from "@/lib/auth";
+import { auth, ensureMediFlowMongoConnection } from "@/lib/auth";
 import {
   BookingConflictError,
   RouteError,
@@ -63,6 +63,7 @@ interface BookingBody {
  * reached so patients still see consultations booked through MediFlow.
  */
 export async function GET() {
+  await ensureMediFlowMongoConnection();
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -219,6 +220,7 @@ export async function GET() {
  * reads back for the patient appointments list.
  */
 export async function POST(request: NextRequest) {
+  await ensureMediFlowMongoConnection();
   const session = await auth.api.getSession({
     headers: await headers(),
   });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { ObjectId } from "mongodb";
-import { auth } from "@/lib/auth";
+import { auth, ensureMediFlowMongoConnection } from "@/lib/auth";
 import {
   RouteError,
   findOverlappingActiveAppointment,
@@ -50,6 +50,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SLOT_MODES = ["In-Person", "Online"] as const;
 
 async function getDoctor() {
+  await ensureMediFlowMongoConnection();
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     return {

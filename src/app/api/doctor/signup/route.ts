@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ObjectId, type Filter } from "mongodb";
-import { auth } from "@/lib/auth";
+import { auth, ensureMediFlowMongoConnection } from "@/lib/auth";
 import { getMediFlowDb } from "@/lib/mongodb";
 
 interface DoctorRecord {
@@ -172,6 +172,7 @@ export async function POST(request: NextRequest) {
   let createdUserId: string | undefined;
 
   try {
+    await ensureMediFlowMongoConnection();
     const signUpResponse = await auth.api.signUpEmail({
       body: {
         name,

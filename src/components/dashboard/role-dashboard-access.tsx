@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { auth } from "@/lib/auth";
+import { auth, ensureMediFlowMongoConnection } from "@/lib/auth";
 import {
   dashboardPathForRole,
   isDashboardRole,
@@ -30,6 +30,7 @@ export async function RoleDashboardAccess({
   role: DashboardRole;
   children: ReactNode;
 }) {
+  await ensureMediFlowMongoConnection();
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) {

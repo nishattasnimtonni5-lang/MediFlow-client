@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { auth, ensureMediFlowMongoConnection } from "@/lib/auth";
 import { AdminShell } from "@/components/admin/admin-shell";
 
 function AdminLoading() {
@@ -18,6 +18,7 @@ function AdminLoading() {
 }
 
 async function AdminAccess({ children }: { children: ReactNode }) {
+  await ensureMediFlowMongoConnection();
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) {

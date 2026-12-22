@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { auth, ensureMediFlowMongoConnection } from "@/lib/auth";
 
 const IMGBB_UPLOAD_ENDPOINT = "https://api.imgbb.com/1/upload";
 const MAX_AVATAR_BYTES = 4 * 1024 * 1024;
@@ -21,6 +21,7 @@ interface ImgbbUploadResponse {
  * IMGBB_API_KEY stays server-side and is never exposed to the browser.
  */
 export async function POST(request: NextRequest) {
+  await ensureMediFlowMongoConnection();
   const session = await auth.api.getSession({
     headers: await headers(),
   });
