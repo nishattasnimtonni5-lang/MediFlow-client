@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   CircleAlert,
@@ -50,6 +50,9 @@ export function CalendarConnect({ className }: { className?: string }) {
   const [state, setState] = useState<ConnectState>("loading");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const requestRef = useRef(0);
+  const processedCallbackRef = useRef<string | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const checkStatus = useCallback(() => {
@@ -91,21 +94,86 @@ export function CalendarConnect({ className }: { className?: string }) {
     };
   }, [checkStatus]);
 
-  // Handle redirect back from Google — only trust whitelisted error codes
+  // Google returns to this frontend page; exchange the code without exposing tokens.
   useEffect(() => {
-    const calendarConnected = searchParams.get("calendar_connected");
-    const rawCode = searchParams.get("error");
+    const hasCallbackParams = ["code", "state", "error"].some((key) =>
+      searchParams.has(key),
+    );
+    if (!hasCallbackParams) return;
 
-    if (calendarConnected === "true") {
-      setState("connected");
-      setErrorMsg(null);
-    } else if (calendarConnected === "false") {
-      setState("error");
-      // rawCode is a whitelisted code set by the backend; unknown values
-      // are silently mapped to the generic message in safeErrorMessage.
-      setErrorMsg(safeErrorMessage(rawCode));
+    const code = searchParams.get("code");
+    const oauthState = searchParams.get("state");
+    const providerError = searchParams.get("error");
+    const callbackKey = JSON.stringify([code, oauthState, providerError]);
+    if (processedCallbackRef.current === callbackKey) return;
+    processedCallbackRef.current = callbackKey;
+
+    requestRef.current += 1;
+    setState("loading");
+    setErrorMsg(null);
+
+    const cleanedParams = new URLSearchParams(searchParams.toString());
+    for (const key of [
+      "code",
+      "state",
+      "error",
+      "error_description",
+      "scope",
+      "authuser",
+      "prompt",
+    ]) {
+      cleanedParams.delete(key);
     }
-  }, [searchParams]);
+    const remainingQuery = cleanedParams.toString();
+    router.replace(
+      `${pathname}${remainingQuery ? `?${remainingQuery}` : ""}`,
+      { scroll: false },
+    );
+
+    if (!oauthState) {
+      setState("error");
+      setErrorMsg(safeErrorMessage("invalid_state"));
+      return;
+    }
+
+    void (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/meet/exchange`, {
+          method: "POST",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            code,
+            state: oauthState,
+            error: providerError,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as
+          | { success?: boolean; message?: string }
+          | null;
+        if (res.ok && data?.success) {
+          setState("connected");
+          setErrorMsg(null);
+        } else {
+          setState("error");
+          setErrorMsg(
+            safeErrorMessage(
+              typeof data?.message === "string" ? data.message : null,
+            ),
+          );
+        }
+      } catch {
+        setState("error");
+        setErrorMsg(
+          "Could not reach the server. Check your connection and try again.",
+        );
+      }
+    })();
+  }, [pathname, router, searchParams]);
 
   const handleConnect = async () => {
     setState("loading");
