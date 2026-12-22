@@ -98,6 +98,7 @@ interface Appointment {
   consultationFee: number;
   mode: AppointmentMode;
   status: AppointmentStatus;
+  meetLink?: string | null;
   cancelledAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -759,6 +760,31 @@ function AppointmentCard({
           value={<ModeBadge mode={appointment.mode} />}
         />
       </dl>
+
+      {/* Join Meeting button — only for Online appointments with a confirmed Meet link */}
+      {appointment.mode === "Online" &&
+        appointment.meetLink &&
+        (appointment.status === "Confirmed" || appointment.status === "In-Progress") && (
+          <div className="mt-4">
+            <a
+              href={appointment.meetLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-700"
+            >
+              <Video className="size-4" aria-hidden="true" />
+              Join Google Meet
+            </a>
+          </div>
+        )}
+
+      {appointment.mode === "Online" &&
+        !appointment.meetLink &&
+        (appointment.status === "Confirmed" || appointment.status === "In-Progress") && (
+          <p className="mt-3 text-xs text-slate-500">
+            Meet link will appear here once your doctor connects Google Calendar.
+          </p>
+        )}
 
       {isPending && isConfirming && (
         <div

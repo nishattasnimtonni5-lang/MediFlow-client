@@ -98,6 +98,7 @@ interface QueueAppointment {
   status: AppointmentStatus;
   attendance: AttendanceStatus;
   attendanceMarkedAt?: string;
+  meetLink?: string | null;
   cancelledAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -731,6 +732,31 @@ function QueueAppointmentCard({
           value={<ModeBadge mode={appointment.mode} />}
         />
       </dl>
+
+      {/* Join Meeting — Online confirmed appointments */}
+      {appointment.mode === "Online" &&
+        appointment.meetLink &&
+        (appointment.status === "Confirmed" || appointment.status === "In-Progress") && (
+          <div className="mt-3">
+            <a
+              href={appointment.meetLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-teal-700"
+            >
+              <Video className="size-4" aria-hidden="true" />
+              Join Google Meet
+            </a>
+          </div>
+        )}
+
+      {appointment.mode === "Online" &&
+        !appointment.meetLink &&
+        (appointment.status === "Confirmed" || appointment.status === "In-Progress") && (
+          <p className="mt-2 text-xs text-amber-700">
+            Connect Google Calendar in your profile to auto-generate Meet links for Online appointments.
+          </p>
+        )}
 
       <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 lg:grid-cols-2">
         <div>

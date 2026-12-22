@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { MongoClient, Db } from "mongodb";
+import { MEDIFLOW_DATABASE_NAME } from "./mongodb";
 
 let client: MongoClient | null = null;
 let dbInstance: Db | null = null;
@@ -11,9 +12,7 @@ function getDb(): Db {
       throw new Error("MONGODB_URI environment variable is not configured");
     }
     client = new MongoClient(process.env.MONGODB_URI);
-    // Database name intentionally remains "careSync" — the existing Atlas database
-    // backing all MediFlow collections. Renaming requires a data migration.
-    dbInstance = client.db("careSync");
+    dbInstance = client.db(MEDIFLOW_DATABASE_NAME);
   }
   return dbInstance;
 }

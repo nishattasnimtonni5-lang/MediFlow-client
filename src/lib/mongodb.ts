@@ -1,5 +1,7 @@
 import { MongoClient } from "mongodb";
 
+export const MEDIFLOW_DATABASE_NAME = "MediFlow";
+
 const globalForMongo = globalThis as unknown as {
   mediFlowMongoClientPromise?: Promise<MongoClient>;
 };
@@ -19,8 +21,5 @@ function getMongoClientPromise(): Promise<MongoClient> {
 
 export async function getMediFlowDb() {
   const client = await getMongoClientPromise();
-  // The Atlas database is intentionally still named "careSync": it holds the
-  // existing doctors/slots/appointments/user collections this app reads.
-  // Renaming it requires a database migration, not a code change.
-  return client.db("careSync");
+  return client.db(MEDIFLOW_DATABASE_NAME);
 }
