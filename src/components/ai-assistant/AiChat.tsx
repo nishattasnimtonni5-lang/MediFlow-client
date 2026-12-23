@@ -71,10 +71,6 @@ interface ChatMessage {
 // API helpers
 // ---------------------------------------------------------------------------
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -89,7 +85,7 @@ async function sendChatMessage(
 ): Promise<AiChatResponse> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/v1/ai/chat`, {
+    response = await fetch("/api/v1/ai/chat", {
       method: "POST",
       credentials: "include",
       cache: "no-store",

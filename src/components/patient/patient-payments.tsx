@@ -79,7 +79,20 @@ async function fetchPayments(): Promise<PaymentRecord[]> {
       response.status,
     );
   }
-  return Array.isArray(payload.data) ? payload.data : [];
+  if (Array.isArray(payload.data)) {
+    return payload.data;
+  }
+
+  if (
+    payload.data &&
+    typeof payload.data === "object" &&
+    "payments" in payload.data &&
+    Array.isArray((payload.data as { payments?: unknown }).payments)
+  ) {
+    return (payload.data as { payments: PaymentRecord[] }).payments;
+  }
+
+  return [];
 }
 
 // ---------------------------------------------------------------------------

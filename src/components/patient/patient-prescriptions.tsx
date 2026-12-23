@@ -141,7 +141,16 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
 
 async function fetchPatientPrescriptions(): Promise<Prescription[]> {
   const data = await requestApi<RawPrescription[]>("/api/v1/prescriptions");
-  return Array.isArray(data) ? data.map(normalizePrescription) : [];
+  const records =
+    Array.isArray(data)
+      ? data
+      : data &&
+          typeof data === "object" &&
+          "prescriptions" in data &&
+          Array.isArray((data as { prescriptions?: unknown }).prescriptions)
+        ? ((data as { prescriptions: RawPrescription[] }).prescriptions)
+        : [];
+  return records.map(normalizePrescription);
 }
 
 function ErrorPanel({
