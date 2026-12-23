@@ -68,7 +68,7 @@ export function MetricCard({
   icon: Icon,
 }: {
   label: string;
-  value: string | number;
+  value: ReactNode;
   detail: string;
   icon: LucideIcon;
 }) {
