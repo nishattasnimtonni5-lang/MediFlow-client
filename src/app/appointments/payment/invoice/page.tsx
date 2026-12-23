@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Loader2 } from "lucide-react";
+import {
+  SessionAccess,
+  SessionAccessLoading,
+} from "@/components/auth/session-access";
 import { InvoiceContent } from "@/components/payments/InvoiceContent";
 
 export const metadata: Metadata = {
@@ -22,12 +26,16 @@ export default function PaymentInvoicePage(
   props: PageProps<"/appointments/payment/invoice">,
 ) {
   return (
-    <div className="min-h-full bg-slate-50 px-4 py-10 text-slate-900 print:bg-white print:px-0 print:py-0">
-      <div className="mx-auto w-full max-w-4xl">
-        <Suspense fallback={<LoadingState />}>
-          <InvoiceContent searchParams={props.searchParams} />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense fallback={<SessionAccessLoading />}>
+      <SessionAccess role="patient">
+        <div className="min-h-full bg-slate-50 px-4 py-10 text-slate-900 print:bg-white print:px-0 print:py-0">
+          <div className="mx-auto w-full max-w-4xl">
+            <Suspense fallback={<LoadingState />}>
+              <InvoiceContent searchParams={props.searchParams} />
+            </Suspense>
+          </div>
+        </div>
+      </SessionAccess>
+    </Suspense>
   );
 }

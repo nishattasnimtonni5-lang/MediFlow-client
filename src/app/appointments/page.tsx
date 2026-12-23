@@ -1,4 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import {
+  SessionAccess,
+  SessionAccessLoading,
+} from "@/components/auth/session-access";
 import { PatientAppointments } from "@/components/patient/patient-appointments";
 
 export const metadata: Metadata = {
@@ -8,5 +13,11 @@ export const metadata: Metadata = {
 };
 
 export default function AppointmentsPage() {
-  return <PatientAppointments />;
+  return (
+    <Suspense fallback={<SessionAccessLoading />}>
+      <SessionAccess role="patient">
+        <PatientAppointments />
+      </SessionAccess>
+    </Suspense>
+  );
 }

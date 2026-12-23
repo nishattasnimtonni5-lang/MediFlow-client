@@ -53,7 +53,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Navbar />
             </Suspense>
             <main className="flex-1">{children}</main>
-            <Footer />
+            <Suspense fallback={null}>
+              <Footer />
+            </Suspense>
             <ThemeToggle className="fixed bottom-5 right-5 z-40 print:hidden" />
           </WishlistProvider>
         </ThemeProvider>

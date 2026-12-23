@@ -1,4 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import {
+  SessionAccess,
+  SessionAccessLoading,
+} from "@/components/auth/session-access";
 import { SavedSpecialistsView } from "@/components/wishlist/saved-specialists-view";
 
 export const metadata: Metadata = {
@@ -9,8 +14,12 @@ export const metadata: Metadata = {
 
 export default function SavedSpecialistsPage() {
   return (
-    <div className="min-h-[70vh] bg-slate-50 text-slate-900">
-      <SavedSpecialistsView />
-    </div>
+    <Suspense fallback={<SessionAccessLoading />}>
+      <SessionAccess role="patient">
+        <div className="min-h-[70vh] bg-slate-50 text-slate-900">
+          <SavedSpecialistsView />
+        </div>
+      </SessionAccess>
+    </Suspense>
   );
 }

@@ -701,8 +701,7 @@ export function ScheduleManager() {
     } catch {
       // Continue to sign-in even if the local sign-out request fails.
     }
-    router.push("/signin");
-    router.refresh();
+    window.location.replace("/signin");
   }
 
   const inPersonCount = slots.filter((slot) => slot.mode === "In-Person").length;

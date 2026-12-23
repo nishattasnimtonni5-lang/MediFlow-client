@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BadgeCheck,
@@ -399,7 +399,6 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
 
   const navItems = NAVIGATION[role];
   const activeItem = navItems.find((item) => isActivePath(item, pathname));
@@ -413,8 +412,7 @@ export function DashboardShell({
     } catch {
       // Continue to sign-in even if the local sign-out request fails.
     }
-    router.push("/signin");
-    router.refresh();
+    window.location.replace("/signin");
   }
 
   return (

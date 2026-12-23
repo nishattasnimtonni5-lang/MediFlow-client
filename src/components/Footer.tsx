@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Mail, ShieldAlert } from "lucide-react";
 import MediFlowLogo from "@/components/MediFlowLogo";
 
@@ -63,24 +64,29 @@ function FacebookIcon() {
 }
 
 export default function Footer() {
+  const pathname = usePathname();
   const year = useSyncExternalStore(
     emptySubscribe,
     () => new Date().getFullYear(),
     () => null
   );
 
+  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+    return null;
+  }
+
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-9 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="md:col-span-5">
             <MediFlowLogo />
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-600">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600">
               MediFlow helps patients connect with trusted specialists, schedule
               appointments seamlessly, and stay organized across every step of
               their care journey.
             </p>
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-600">
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
               <ShieldAlert
                 className="mt-0.5 size-4 shrink-0 text-teal-600"
                 aria-hidden="true"
@@ -102,7 +108,7 @@ export default function Footer() {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
               Quick Navigation
             </h3>
-            <ul className="mt-4 flex flex-col gap-2.5 text-sm">
+            <ul className="mt-3 flex flex-col gap-2 text-sm">
               {quickLinks.map((link) => (
                 <li key={link.name}>
                   <Link
@@ -120,7 +126,7 @@ export default function Footer() {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
               Patient Services
             </h3>
-            <ul className="mt-4 flex flex-col gap-2.5 text-sm">
+            <ul className="mt-3 flex flex-col gap-2 text-sm">
               {patientLinks.map((link) => (
                 <li key={link.name}>
                   <Link
@@ -135,7 +141,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-200 pt-8 sm:flex-row sm:items-center">
+        <div className="mt-7 flex flex-col items-start justify-between gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-500">
             © {year ?? ""} MediFlow. All rights reserved.
           </p>
@@ -146,7 +152,7 @@ export default function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="MediFlow on X (formerly Twitter)"
-              className="flex size-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
               <XSocialIcon />
             </a>
@@ -155,7 +161,7 @@ export default function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="MediFlow on LinkedIn"
-              className="flex size-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
               <LinkedInIcon />
             </a>
@@ -164,14 +170,14 @@ export default function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="MediFlow on Facebook"
-              className="flex size-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
               <FacebookIcon />
             </a>
             <a
               href="mailto:support@mediflow.health"
               aria-label="Email MediFlow Support"
-              className="flex size-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+              className="flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
             >
               <Mail className="size-4" aria-hidden="true" />
             </a>

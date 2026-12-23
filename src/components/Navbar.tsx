@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Bot,
   CalendarCheck,
@@ -69,9 +69,44 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [activeHash, setActiveHash] = useState<string>("");
   const pathname = usePathname();
-  const router = useRouter();
+  const signOutNavigation = useRef(false);
 
   const { data: session, isPending } = authClient.useSession();
+
+  const isProtectedPath =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/doctor/dashboard" ||
+    pathname.startsWith("/doctor/dashboard/") ||
+    pathname === "/profile" ||
+    pathname === "/saved-specialists" ||
+    pathname === "/appointments" ||
+    pathname.startsWith("/appointments/payment/");
+
+  useEffect(() => {
+    if (
+      !signOutNavigation.current &&
+      isProtectedPath &&
+      !isPending &&
+      !session
+    ) {
+      window.location.replace("/signin");
+    }
+  }, [isPending, isProtectedPath, session]);
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && isProtectedPath) {
+        document.documentElement.style.visibility = "hidden";
+        window.location.reload();
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, [isProtectedPath]);
 
   const userRole = (session?.user as { role?: string | null } | undefined)?.role;
   const dashboardHref = dashboardHomeForRole(userRole);
@@ -105,14 +140,19 @@ export default function Navbar() {
 
   const handleSignOut = async () => {
     setOpen(false);
+    signOutNavigation.current = true;
     try {
-      await authClient.signOut();
-      showToast("You have been signed out successfully.");
+      const { error } = await authClient.signOut();
+      showToast(
+        error
+          ? "Unable to confirm sign out. Please try again."
+          : "You have been signed out successfully.",
+        error ? "error" : "success",
+      );
     } catch {
-      showToast("Session ended. You have been signed out.", "error");
+      showToast("Unable to confirm sign out. Please try again.", "error");
     }
-    router.push("/");
-    router.refresh();
+    window.location.replace("/");
   };
 
   const userInitial =
