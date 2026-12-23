@@ -33,7 +33,7 @@ export const DEPARTMENT_IMAGES: Record<Department, string> = {
   Pediatrics: "/images/departments/pediatrics.jpg",
   Dermatology: "/images/departments/dermatology.jpg",
   Orthopedics: "/images/departments/orthopedics.jpg",
-  "General Medicine": "/images/departments/medicine.jpg",
+  "General Medicine": "/images/departments/general medicine.jpg",
   ENT: "/images/departments/ent.jpg",
   Gynecology: "/images/departments/gynocology.jpg",
   "Internal Medicine": "/images/departments/internal medicine.jpg",

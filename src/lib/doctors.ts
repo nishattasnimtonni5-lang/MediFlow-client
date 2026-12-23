@@ -359,7 +359,7 @@ export async function fetchDepartmentSummaries(): Promise<DepartmentSummary[]> {
     const isCanonical = DEPARTMENTS.some(
       (department) => department.toLowerCase() === name,
     );
-    if (!isCanonical) {
+    if (!isCanonical && name !== "medicine") {
       summaries.push({
         specialization: name.replace(/\b\w/g, (char) => char.toUpperCase()),
         doctorCount: count,
