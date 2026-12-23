@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   TrendingUp,
   UsersRound,
-  type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  AppointmentTrendChart,
+  type AppointmentChartPoint,
+} from "@/components/dashboard/appointment-trend-chart";
 import {
   DashboardPage,
   MetricCard,
@@ -559,84 +562,6 @@ function AppointmentStatusBreakdown({
   );
 }
 
-interface ChartDatum {
-  key: string;
-  label: string;
-  value: number;
-}
-
-function AppointmentBarChart({
-  title,
-  description,
-  icon: Icon,
-  items,
-  emptyMessage,
-}: {
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  items: ChartDatum[];
-  emptyMessage: string;
-}) {
-  const max = items.reduce((highest, item) => Math.max(highest, item.value), 0);
-
-  return (
-    <Card className="gap-0 shadow-xs">
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Icon className="size-4 text-teal-600" aria-hidden="true" />
-          {title}
-        </CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="pt-4">
-        {items.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
-            <p className="text-sm font-medium text-slate-700">{emptyMessage}</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Statistics appear here after appointments are recorded.
-            </p>
-          </div>
-        ) : (
-          <ul
-            role="list"
-            className="max-h-80 space-y-3 overflow-y-auto pr-1"
-          >
-            {items.map((item) => {
-              const width = max > 0 ? (item.value / max) * 100 : 0;
-
-              return (
-                <li key={item.key} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span
-                      className="min-w-0 truncate font-medium text-slate-700"
-                      title={item.label}
-                    >
-                      {item.label}
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-slate-900">
-                      {item.value}
-                    </span>
-                  </div>
-                  <div
-                    className="h-2 overflow-hidden rounded-full bg-slate-100"
-                    aria-hidden="true"
-                  >
-                    <div
-                      className="h-full rounded-full bg-teal-500"
-                      style={{ width: `${width}%` }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 export function OperatorAnalytics() {
   const [analytics, setAnalytics] = useState<DoctorAnalyticsResponse | null>(
     null,
@@ -718,7 +643,7 @@ export function OperatorAnalytics() {
     void loadAnalytics();
   }
 
-  const dailyItems: ChartDatum[] = (
+  const dailyItems: AppointmentChartPoint[] = (
     analytics?.appointmentStatistics.daily ?? []
   ).map((row) => ({
     key: `daily-${row.date}`,
@@ -726,7 +651,7 @@ export function OperatorAnalytics() {
     value: row.total,
   }));
 
-  const weeklyItems: ChartDatum[] = (
+  const weeklyItems: AppointmentChartPoint[] = (
     analytics?.appointmentStatistics.weekly ?? []
   ).map((row) => ({
     key: `weekly-${row.year}-${row.week}`,
@@ -734,7 +659,7 @@ export function OperatorAnalytics() {
     value: row.total,
   }));
 
-  const monthlyItems: ChartDatum[] = (
+  const monthlyItems: AppointmentChartPoint[] = (
     analytics?.appointmentStatistics.monthly ?? []
   ).map((row) => ({
     key: `monthly-${row.month}`,
@@ -874,21 +799,21 @@ export function OperatorAnalytics() {
             </div>
 
             <div className="grid gap-6 xl:grid-cols-3">
-              <AppointmentBarChart
+              <AppointmentTrendChart
                 title="Daily appointments"
                 description="Appointment totals grouped by appointment date."
                 icon={CalendarDays}
                 items={dailyItems}
                 emptyMessage="No daily appointment statistics available"
               />
-              <AppointmentBarChart
+              <AppointmentTrendChart
                 title="Weekly appointments"
                 description="Appointment totals grouped by ISO week and year."
                 icon={TrendingUp}
                 items={weeklyItems}
                 emptyMessage="No weekly appointment statistics available"
               />
-              <AppointmentBarChart
+              <AppointmentTrendChart
                 title="Monthly appointments"
                 description="Appointment totals grouped by calendar month."
                 icon={BarChart3}
