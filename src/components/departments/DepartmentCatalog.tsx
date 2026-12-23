@@ -5,10 +5,13 @@ import {
   Baby,
   Bone,
   Brain,
+  Ear,
+  Eye,
   HeartPulse,
   Sparkles,
   Stethoscope,
   Users,
+  Venus,
 } from "lucide-react";
 import { DEPARTMENTS, DEPARTMENT_IMAGES, departmentHref } from "@/lib/departments";
 import type { Department } from "@/lib/departments";
@@ -21,6 +24,11 @@ const DEPARTMENT_ICONS: Record<string, typeof HeartPulse> = {
   Dermatology: Sparkles,
   Orthopedics: Bone,
   "General Medicine": Stethoscope,
+  ENT: Ear,
+  Gynecology: Venus,
+  "Internal Medicine": Stethoscope,
+  Ophthalmology: Eye,
+  Psychiatry: Brain,
 };
 
 /** Full department catalog with live specialist counts from MongoDB. */

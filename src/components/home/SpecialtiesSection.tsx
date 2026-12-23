@@ -5,9 +5,13 @@ import {
   Baby,
   Bone,
   Brain,
+  Ear,
+  Eye,
   HeartPulse,
+  Pill,
   Sparkles,
   Stethoscope,
+  Venus,
 } from "lucide-react";
 import { DEPARTMENTS, DEPARTMENT_IMAGES, departmentHref } from "@/lib/departments";
 
@@ -44,6 +48,31 @@ const DEPARTMENT_CONTENT: Record<
     description:
       "Everyday illness, preventive checkups, chronic condition management, and referrals to specialists.",
     icon: Stethoscope,
+  },
+  ENT: {
+    description:
+      "Care for ear, nose, throat, and sinus conditions.",
+    icon: Ear,
+  },
+  Gynecology: {
+    description:
+      "Women's reproductive health, pregnancy care, and preventive screenings.",
+    icon: Venus,
+  },
+  "Internal Medicine": {
+    description:
+      "Adult primary care, preventive health, and chronic condition management.",
+    icon: Pill,
+  },
+  Ophthalmology: {
+    description:
+      "Eye exams, vision care, and treatment for eye conditions.",
+    icon: Eye,
+  },
+  Psychiatry: {
+    description:
+      "Assessment and treatment for mental and emotional health concerns.",
+    icon: Brain,
   },
 };
 

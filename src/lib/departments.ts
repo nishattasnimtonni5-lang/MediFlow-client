@@ -9,6 +9,11 @@ export const DEPARTMENTS = [
   "Dermatology",
   "Orthopedics",
   "General Medicine",
+  "ENT",
+  "Gynecology",
+  "Internal Medicine",
+  "Ophthalmology",
+  "Psychiatry",
 ] as const;
 
 export type Department = (typeof DEPARTMENTS)[number];
@@ -29,4 +34,9 @@ export const DEPARTMENT_IMAGES: Record<Department, string> = {
   Dermatology: "/images/departments/dermatology.jpg",
   Orthopedics: "/images/departments/orthopedics.jpg",
   "General Medicine": "/images/departments/general medicine.jpg",
+  ENT: "/images/departments/ent.jpg",
+  Gynecology: "/images/departments/gynocology.jpg",
+  "Internal Medicine": "/images/departments/medicine.jpg",
+  Ophthalmology: "/images/departments/ophthalmology.jpg",
+  Psychiatry: "/images/departments/psyciatry.jpg",
 };
