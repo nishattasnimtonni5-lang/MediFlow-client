@@ -176,7 +176,7 @@ export default function Navbar() {
         </div>
 
         {/* Desktop nav */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-2 xl:flex">
           {navLinks.map((link) => {
             const href = resolveNavHref(link.href);
             const active = isLinkActive(href);
@@ -188,7 +188,7 @@ export default function Navbar() {
                 onClick={() => handleNavClick(href)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
                     ? "bg-teal-50 font-semibold text-teal-700"
                     : "text-slate-600 hover:bg-slate-50 hover:text-teal-700",
@@ -308,7 +308,7 @@ export default function Navbar() {
         {/* Mobile hamburger */}
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-lg p-2 text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
+          className="inline-flex items-center justify-center rounded-lg p-2 text-slate-700 transition-colors hover:bg-slate-100 xl:hidden"
           aria-label="Toggle navigation menu"
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
@@ -319,10 +319,10 @@ export default function Navbar() {
 
       {/* Mobile drawer */}
       {open && (
-        <div className="border-t border-slate-200 bg-white lg:hidden">
+        <div className="border-t border-slate-200 bg-white xl:hidden">
           <nav
             aria-label="Mobile navigation"
-            className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6"
+            className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 sm:px-6"
           >
             {navLinks.map((link) => {
               const href = resolveNavHref(link.href);
