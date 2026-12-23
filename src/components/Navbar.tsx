@@ -111,6 +111,7 @@ export default function Navbar() {
   const userRole = (session?.user as { role?: string | null } | undefined)?.role;
   const isDashboardRoute =
     pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isSignInRoute = pathname === "/signin";
   const dashboardHref = dashboardHomeForRole(userRole);
   const profileHref = "/profile";
 
@@ -205,7 +206,7 @@ export default function Navbar() {
         <div className="hidden items-center gap-3 lg:flex">
           {isPending ? (
             <div className="size-9 animate-pulse rounded-full bg-slate-100" aria-hidden="true" />
-          ) : session ? (
+          ) : session && !isSignInRoute ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 type="button"
@@ -350,7 +351,7 @@ export default function Navbar() {
               {session ? (
                 <div className="flex flex-col gap-1">
                   {/* User info + role badge */}
-                  {!isDashboardRoute && (
+                  {!isDashboardRoute && !isSignInRoute && (
                   <div className="mb-2 flex items-center gap-3 px-3 py-1.5">
                     <Avatar className="size-9 ring-2 ring-teal-100">
                       <AvatarImage src={session.user.image || undefined} alt={session.user.name || "User"} />
