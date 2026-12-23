@@ -134,6 +134,17 @@ export async function GET(request: NextRequest) {
       db = await getMediFlowDb();
     }
 
+    if (!ownSchedule) {
+      const bookableDoctor = await db.collection<DoctorDocument>("doctors").findOne({
+        doctorId,
+        isVerified: true,
+        isSuspended: { $ne: true },
+      });
+      if (!bookableDoctor) {
+        return NextResponse.json({ success: true, data: [] });
+      }
+    }
+
     const filter: Record<string, unknown> = {
       doctorId,
     };

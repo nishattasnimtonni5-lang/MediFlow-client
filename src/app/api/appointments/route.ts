@@ -322,6 +322,19 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await withSlotLocks(db, doctor._id, [initialDate], async () => {
+      const bookableDoctor = await doctorsCollection.findOne({
+        _id: doctor._id,
+        doctorId: doctor.doctorId,
+        isVerified: true,
+        isSuspended: { $ne: true },
+      });
+      if (!bookableDoctor) {
+        throw new RouteError(
+          404,
+          "The specialist for this slot is no longer bookable.",
+        );
+      }
+
       // Re-read under the cross-repo doctor/date lock so booking decisions use
       // fresh slot state and share the same serialization as the Express API.
       const slot = await slotsCollection.findOne({
