@@ -81,11 +81,12 @@ class ApiError extends Error {
 }
 
 async function sendChatMessage(
+  endpoint: string,
   messages: Array<{ role: MessageRole; content: string }>,
 ): Promise<AiChatResponse> {
   let response: Response;
   try {
-    response = await fetch("/api/v1/ai/chat", {
+    response = await fetch(endpoint, {
       method: "POST",
       credentials: "include",
       cache: "no-store",
@@ -325,7 +326,11 @@ function TypingIndicator() {
 // Main component
 // ---------------------------------------------------------------------------
 
-export function AiChat() {
+export function AiChat({
+  endpoint = "/api/v1/ai/chat",
+}: {
+  endpoint?: string;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -365,7 +370,7 @@ export function AiChat() {
       }));
 
       try {
-        const data = await sendChatMessage(history);
+        const data = await sendChatMessage(endpoint, history);
 
         if (requestId !== requestIdRef.current) return;
 
@@ -403,7 +408,7 @@ export function AiChat() {
         }
       }
     },
-    [isLoading, messages],
+    [endpoint, isLoading, messages],
   );
 
   const onFormSubmit = (e: FormEvent<HTMLFormElement>) => {

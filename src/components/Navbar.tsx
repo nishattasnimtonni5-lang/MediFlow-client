@@ -109,6 +109,8 @@ export default function Navbar() {
   }, [isProtectedPath]);
 
   const userRole = (session?.user as { role?: string | null } | undefined)?.role;
+  const isDashboardRoute =
+    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
   const dashboardHref = dashboardHomeForRole(userRole);
   const profileHref = "/profile";
 
@@ -122,6 +124,11 @@ export default function Navbar() {
     userRole === "doctor"
       ? { href: "/dashboard/operator/schedule", label: "Schedule Queue" }
       : { href: "/appointments", label: "My Appointments" };
+
+  const resolveNavHref = (href: string) =>
+    href === "/dashboard/patient/ai-assistant" && userRole === "doctor"
+      ? "/dashboard/operator/ai-assistant"
+      : href;
 
   const isLinkActive = (href: string) => {
     if (href === "/#how-it-works") {
@@ -170,13 +177,14 @@ export default function Navbar() {
         {/* Desktop nav */}
         <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
           {navLinks.map((link) => {
-            const active = isLinkActive(link.href);
+            const href = resolveNavHref(link.href);
+            const active = isLinkActive(href);
             const isAi = link.href.includes("ai-assistant");
             return (
               <Link
                 key={link.name}
-                href={link.href}
-                onClick={() => handleNavClick(link.href)}
+                href={href}
+                onClick={() => handleNavClick(href)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
@@ -192,7 +200,8 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* Desktop auth area */}
+        {/* DashboardShell owns the account control on dashboard routes. */}
+        {!isDashboardRoute && (
         <div className="hidden items-center gap-3 lg:flex">
           {isPending ? (
             <div className="size-9 animate-pulse rounded-full bg-slate-100" aria-hidden="true" />
@@ -254,6 +263,12 @@ export default function Navbar() {
                       AI Health Assistant
                     </DropdownMenuItem>
                   )}
+                  {userRole === "doctor" && (
+                    <DropdownMenuItem render={<Link href="/dashboard/operator/ai-assistant" className="cursor-pointer" />}>
+                      <Bot className="size-4 text-teal-600" />
+                      AI Health Assistant
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuGroup>
 
                 <DropdownMenuSeparator />
@@ -287,6 +302,7 @@ export default function Navbar() {
             </div>
           )}
         </div>
+        )}
 
         {/* Mobile hamburger */}
         <button
@@ -308,13 +324,14 @@ export default function Navbar() {
             className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6"
           >
             {navLinks.map((link) => {
-              const active = isLinkActive(link.href);
+              const href = resolveNavHref(link.href);
+              const active = isLinkActive(href);
               const isAi = link.href.includes("ai-assistant");
               return (
                 <Link
                   key={link.name}
-                  href={link.href}
-                  onClick={() => handleNavClick(link.href)}
+                  href={href}
+                  onClick={() => handleNavClick(href)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
@@ -333,6 +350,7 @@ export default function Navbar() {
               {session ? (
                 <div className="flex flex-col gap-1">
                   {/* User info + role badge */}
+                  {!isDashboardRoute && (
                   <div className="mb-2 flex items-center gap-3 px-3 py-1.5">
                     <Avatar className="size-9 ring-2 ring-teal-100">
                       <AvatarImage src={session.user.image || undefined} alt={session.user.name || "User"} />
@@ -351,6 +369,7 @@ export default function Navbar() {
                       )}
                     </div>
                   </div>
+                  )}
 
                   <Link href={dashboardHref} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
                     <LayoutDashboard className="size-4 text-teal-600" />
@@ -366,6 +385,12 @@ export default function Navbar() {
                   </Link>
                   {userRole === "patient" && (
                     <Link href="/dashboard/patient/ai-assistant" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
+                      <Bot className="size-4 text-teal-600" />
+                      AI Health Assistant
+                    </Link>
+                  )}
+                  {userRole === "doctor" && (
+                    <Link href="/dashboard/operator/ai-assistant" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-700">
                       <Bot className="size-4 text-teal-600" />
                       AI Health Assistant
                     </Link>

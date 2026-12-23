@@ -133,6 +133,11 @@ const NAVIGATION: Record<DashboardRole, NavItem[]> = {
       icon: FileText,
     },
     {
+      href: "/dashboard/operator/ai-assistant",
+      label: "AI Health Assistant",
+      icon: Bot,
+    },
+    {
       href: "/dashboard/operator/analytics",
       label: "Analytics & Earnings",
       icon: BarChart3,
@@ -357,16 +362,11 @@ function SidebarUser({
           collapsed && "justify-center p-0",
         )}
       >
-        <Avatar className="size-9 shrink-0">
-          <AvatarImage
-            src={user.image || undefined}
-            alt={user.name || "Account"}
-          />
-          <AvatarFallback className="bg-teal-600 text-xs font-semibold text-white">
-            {initialsFor(user.name, user.email)}
-          </AvatarFallback>
-        </Avatar>
-        {!collapsed && (
+        {collapsed ? (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+            <UserRound className="size-4" aria-hidden="true" />
+          </span>
+        ) : (
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium text-slate-900">
               {user.name || user.email}

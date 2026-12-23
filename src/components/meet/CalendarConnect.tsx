@@ -11,10 +11,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001"
-).replace(/\/+$/, "");
-
 type ConnectState = "idle" | "loading" | "connected" | "error";
 
 // ── Whitelisted error codes ────────────────────────────────────────────────
@@ -60,7 +56,7 @@ export function CalendarConnect({ className }: { className?: string }) {
     setState("loading");
     setErrorMsg(null);
 
-    fetch(`${API_BASE}/api/v1/meet/status`, {
+    fetch("/api/v1/meet/status", {
       credentials: "include",
       cache: "no-store",
       headers: { Accept: "application/json" },
@@ -138,7 +134,7 @@ export function CalendarConnect({ className }: { className?: string }) {
 
     void (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/meet/exchange`, {
+        const res = await fetch("/api/v1/meet/exchange", {
           method: "POST",
           credentials: "include",
           cache: "no-store",
@@ -179,7 +175,7 @@ export function CalendarConnect({ className }: { className?: string }) {
     setState("loading");
     setErrorMsg(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/meet/connect`, {
+      const res = await fetch("/api/v1/meet/connect", {
         credentials: "include",
         cache: "no-store",
         headers: { Accept: "application/json" },
