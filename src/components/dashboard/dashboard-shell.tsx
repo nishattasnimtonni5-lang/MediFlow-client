@@ -52,6 +52,7 @@ import {
   type DashboardRole,
 } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 export interface DashboardUser {
   id: string;
@@ -521,6 +522,7 @@ export function DashboardShell({
             </div>
 
             <div className="flex items-center gap-2">
+              <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger
                   type="button"

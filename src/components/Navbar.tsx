@@ -27,6 +27,7 @@ import MediFlowLogo from "@/components/MediFlowLogo";
 import { authClient } from "@/lib/auth-client";
 import { dashboardHomeForRole, DASHBOARD_ROLE_LABELS, isDashboardRole } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 // ── toast helpers (no extra package needed) ──────────────────────────────────
 let _toastContainer: HTMLDivElement | null = null;
@@ -207,7 +208,9 @@ export default function Navbar() {
           {isPending ? (
             <div className="size-9 animate-pulse rounded-full bg-slate-100" aria-hidden="true" />
           ) : session && !isSignInRoute ? (
-            <DropdownMenu>
+            <>
+              <NotificationBell />
+              <DropdownMenu>
               <DropdownMenuTrigger
                 type="button"
                 aria-label="Open account menu"
@@ -286,6 +289,7 @@ export default function Navbar() {
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+            </>
           ) : (
             <div className="flex items-center gap-2.5">
               <Link
@@ -369,6 +373,7 @@ export default function Navbar() {
                         </span>
                       )}
                     </div>
+                    <NotificationBell className="ml-auto" />
                   </div>
                   )}
 
