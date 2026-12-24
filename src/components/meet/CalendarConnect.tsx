@@ -18,7 +18,8 @@ type ConnectState = "idle" | "loading" | "connected" | "error";
 // mapped to a generic message so raw Google API errors never reach the UI.
 const ERROR_MESSAGES: Record<string, string> = {
   missing_code: "The authorization code was missing. Please try again.",
-  access_denied: "You declined Google Calendar access. Click Connect to try again.",
+  access_denied:
+    "Google blocked the request (403 access_denied). While the OAuth app is in testing mode, only Google accounts added as test users can connect — ask the MediFlow owner to add your Gmail under Google Cloud Console → OAuth consent screen → Test users, or publish the app. If you simply cancelled the consent screen, click Connect to try again.",
   authorization_failed:
     "Google Calendar authorization failed. Please try again.",
   invalid_state:
