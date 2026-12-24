@@ -13,6 +13,8 @@ import { DEPARTMENTS, type Department } from "@/lib/departments";
 
 export type { Department };
 
+export type DoctorAvailabilityStatus = "Available" | "Busy" | "Offline";
+
 export interface PublicDoctor {
   id: string;
   doctorId: string;
@@ -30,6 +32,7 @@ export interface PublicDoctor {
   reviewCount: number;
   isVerified: boolean;
   isFeatured: boolean;
+  availabilityStatus: DoctorAvailabilityStatus;
 }
 
 export interface PublicDoctorSlot {
@@ -76,6 +79,7 @@ interface DoctorDocument {
   isVerified?: unknown;
   isFeatured?: unknown;
   isSuspended?: unknown;
+  availabilityStatus?: unknown;
 }
 
 interface UserPhoneDocument {
@@ -108,6 +112,13 @@ function toOptionalText(value: unknown): string | null {
   return text.length > 0 ? text : null;
 }
 
+function toAvailabilityStatus(value: unknown): DoctorAvailabilityStatus {
+  if (value === "Available" || value === "Busy" || value === "Offline") {
+    return value;
+  }
+  return "Offline"; // safe default for existing records without the field
+}
+
 function toPublicDoctor(doc: DoctorDocument): PublicDoctor {
   return {
     id: String(doc._id ?? doc.doctorId ?? ""),
@@ -126,6 +137,7 @@ function toPublicDoctor(doc: DoctorDocument): PublicDoctor {
     reviewCount: toNumber(doc.reviewCount),
     isVerified: doc.isVerified === true,
     isFeatured: doc.isFeatured === true,
+    availabilityStatus: toAvailabilityStatus(doc.availabilityStatus),
   };
 }
 
@@ -215,9 +227,20 @@ export async function fetchDoctorCatalog(
   if (searchClause) {
     clauses.push(searchClause);
   }
-  const specialty = escapeRegex((filters.specialty ?? "").trim());
+  const specialtyText = (filters.specialty ?? "").trim();
+  const specialty = escapeRegex(specialtyText);
   if (specialty) {
-    clauses.push({ specialization: { $options: "i", $regex: specialty } });
+    const normalizedSpecialty = specialtyText.toLowerCase();
+    // Legacy doctor records stored "Medicine" for the canonical General
+    // Medicine department, so match both spellings.
+    const specialtyRegex =
+      normalizedSpecialty === "general medicine" ||
+      normalizedSpecialty === "medicine"
+        ? "^(general medicine|medicine)$"
+        : specialty;
+    clauses.push({
+      specialization: { $options: "i", $regex: specialtyRegex },
+    });
   }
   const city = escapeRegex((filters.city ?? "").trim());
   if (city) {
@@ -347,7 +370,8 @@ export async function fetchDepartmentSummaries(): Promise<DepartmentSummary[]> {
   const byName = new Map<string, number>();
   for (const row of rows) {
     if (row._id) {
-      byName.set(row._id, row.count);
+      const key = row._id === "medicine" ? "general medicine" : row._id;
+      byName.set(key, (byName.get(key) ?? 0) + row.count);
     }
   }
 
@@ -359,7 +383,7 @@ export async function fetchDepartmentSummaries(): Promise<DepartmentSummary[]> {
     const isCanonical = DEPARTMENTS.some(
       (department) => department.toLowerCase() === name,
     );
-    if (!isCanonical && name !== "medicine") {
+    if (!isCanonical) {
       summaries.push({
         specialization: name.replace(/\b\w/g, (char) => char.toUpperCase()),
         doctorCount: count,
@@ -367,6 +391,18 @@ export async function fetchDepartmentSummaries(): Promise<DepartmentSummary[]> {
     }
   }
   return summaries;
+}
+
+export async function fetchDoctorCities(): Promise<string[]> {
+  await connection();
+  const db = await getMediFlowDb();
+  const cities = await db
+    .collection<DoctorDocument>("doctors")
+    .distinct("city", bookableFilter());
+  return cities
+    .map((city) => toText(city))
+    .filter((city) => city.length > 0)
+    .sort((a, b) => a.localeCompare(b));
 }
 
 export async function fetchPartnerClinics(): Promise<string[]> {

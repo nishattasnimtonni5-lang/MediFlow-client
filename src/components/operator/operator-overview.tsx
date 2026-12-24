@@ -10,6 +10,7 @@ import {
   Clock,
   DollarSign,
   FileText,
+  ListOrdered,
   Loader2,
   RefreshCw,
   UsersRound,
@@ -20,6 +21,8 @@ import {
   PageHeading,
   QuickLink,
 } from "@/components/dashboard/dashboard-ui";
+import { AvailabilityToggle } from "@/components/doctor/AvailabilityToggle";
+import type { DoctorAvailabilityStatus } from "@/lib/doctors";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -91,6 +94,13 @@ async function fetchAnalytics(): Promise<AnalyticsResponse> {
   return (data && typeof data === "object") ? data : {};
 }
 
+async function fetchAvailabilityStatus(): Promise<DoctorAvailabilityStatus> {
+  const data = await requestApi<{ availabilityStatus?: DoctorAvailabilityStatus }>(
+    "/api/v1/doctor/availability",
+  );
+  return data?.availabilityStatus ?? "Offline";
+}
+
 function formatCurrency(amount: number, currency = "usd"): string {
   if (!Number.isFinite(amount)) return "—";
   return new Intl.NumberFormat("en-US", {
@@ -107,6 +117,8 @@ function formatCurrency(amount: number, currency = "usd"): string {
 export function OperatorOverview() {
   const [queue, setQueue] = useState<QueueAppointment[] | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [availabilityStatus, setAvailabilityStatus] =
+    useState<DoctorAvailabilityStatus>("Offline");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const reqRef = useRef(0);
@@ -116,11 +128,12 @@ export function OperatorOverview() {
     setLoading(true);
     setError(null);
 
-    Promise.all([fetchQueueAppointments(), fetchAnalytics()])
-      .then(([q, a]) => {
+    Promise.all([fetchQueueAppointments(), fetchAnalytics(), fetchAvailabilityStatus()])
+      .then(([q, a, s]) => {
         if (id !== reqRef.current) return;
         setQueue(q);
         setAnalytics(a);
+        setAvailabilityStatus(s);
       })
       .catch((err: unknown) => {
         if (id !== reqRef.current) return;
@@ -277,12 +290,24 @@ export function OperatorOverview() {
         </section>
       )}
 
+      {/* ── Availability Toggle ── */}
+      <div className="mt-6">
+        <AvailabilityToggle initialStatus={availabilityStatus} />
+      </div>
+
       {/* ── Workspace links ── */}
       <section aria-label="Workspace sections" className="mt-8">
         <h2 className="text-base font-semibold text-slate-950">
           Practice workspace
         </h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <QuickLink
+            href="/dashboard/operator/queue"
+            title="Queue Management"
+            description="Manage today's live patient queue, start or complete consultations, and pause or resume the queue."
+            icon={ListOrdered}
+            status="available"
+          />
           <QuickLink
             href="/dashboard/operator/schedule"
             title="Manage Schedule & Slots"

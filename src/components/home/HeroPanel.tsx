@@ -84,7 +84,7 @@ function PanelDoctorCard({ doctor }: { doctor: PublicDoctor }) {
           {doctor.name}
         </p>
         <p className="truncate text-xs text-slate-500">
-          {[doctor.specialization, doctor.hospital]
+          {[doctor.specialization, doctor.city || doctor.hospital]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -252,12 +252,12 @@ export function HeroPanel({ doctors, metrics }: HeroPanelProps) {
   const [activeTab, setActiveTab] = useState<TabId>("doctors");
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-md shadow-slate-200/60">
+    <div className="overflow-hidden rounded-2xl border border-teal-100/80 bg-white shadow-xl shadow-slate-900/10 ring-1 ring-white/80">
       {/* Panel header */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-teal-100/80 bg-gradient-to-r from-teal-50/90 via-white to-cyan-50/70 px-4 py-3">
         <div className="flex items-center gap-2">
           <span
-            className="size-2 animate-pulse rounded-full bg-emerald-500"
+            className="size-2 animate-pulse rounded-full bg-emerald-500 ring-4 ring-emerald-100"
             aria-hidden="true"
           />
           <span className="text-xs font-semibold uppercase tracking-widest text-teal-700">

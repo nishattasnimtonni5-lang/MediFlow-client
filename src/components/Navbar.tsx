@@ -82,6 +82,7 @@ export default function Navbar() {
     pathname === "/doctor/dashboard" ||
     pathname.startsWith("/doctor/dashboard/") ||
     pathname === "/profile" ||
+    pathname === "/blood-donors" ||
     pathname === "/saved-specialists" ||
     pathname === "/appointments" ||
     pathname.startsWith("/appointments/payment/");

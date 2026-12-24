@@ -15,6 +15,7 @@ import {
   PageHeading,
   QuickLink,
 } from "@/components/dashboard/dashboard-ui";
+import { PatientQueueTracker } from "@/components/queue/PatientQueueTracker";
 
 export function PatientOverview() {
   return (
@@ -29,6 +30,10 @@ export function PatientOverview() {
         title="Appointment and payment APIs are not available yet"
         description="The MediFlow backend currently exposes doctor and slot APIs only. Overview statistics are intentionally blank rather than showing fabricated appointment or payment data."
       />
+
+      <section aria-label="Live hospital queue" className="mt-6">
+        <PatientQueueTracker />
+      </section>
 
       <section
         aria-label="Appointment statistics"

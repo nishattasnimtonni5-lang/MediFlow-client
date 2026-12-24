@@ -16,6 +16,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { bookingHrefFor } from "@/components/doctors/DoctorCard";
+import { AvailabilityBadge } from "@/components/doctors/AvailabilityBadge";
 import { WishlistButton } from "@/components/wishlist/wishlist-button";
 import { fetchDoctorDetailsByDoctorId } from "@/lib/doctors";
 
@@ -169,6 +170,7 @@ async function DoctorDetailsContent({
                   Verified
                 </span>
               )}
+              <AvailabilityBadge status={doctor.availabilityStatus} />
             </div>
 
             <p className="mt-2 flex items-center gap-2 text-base font-semibold text-slate-900">

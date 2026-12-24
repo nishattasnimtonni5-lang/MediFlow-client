@@ -20,6 +20,7 @@ import {
   FileText,
   HeartPulse,
   LayoutDashboard,
+  ListOrdered,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -86,6 +87,11 @@ const NAVIGATION: Record<DashboardRole, NavItem[]> = {
       icon: CalendarDays,
     },
     {
+      href: "/dashboard/patient/queue",
+      label: "Live Queue",
+      icon: ListOrdered,
+    },
+    {
       href: "/dashboard/patient/saved-specialists",
       label: "Saved Specialists",
       icon: Bookmark,
@@ -117,6 +123,11 @@ const NAVIGATION: Record<DashboardRole, NavItem[]> = {
       label: "Dashboard",
       icon: LayoutDashboard,
       exact: true,
+    },
+    {
+      href: "/dashboard/operator/queue",
+      label: "Queue Management",
+      icon: ListOrdered,
     },
     {
       href: "/dashboard/operator/schedule",

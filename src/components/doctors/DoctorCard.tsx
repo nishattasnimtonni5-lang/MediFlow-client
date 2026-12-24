@@ -14,6 +14,7 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import { WishlistButton } from "@/components/wishlist/wishlist-button";
+import { AvailabilityBadge } from "@/components/doctors/AvailabilityBadge";
 import type { PublicDoctor } from "@/lib/doctors";
 import { cn } from "@/lib/utils";
 
@@ -43,9 +44,12 @@ export function TopDoctorCard({
   doctor: PublicDoctor;
   className?: string;
 }) {
+  const locationLabel = [doctor.hospital, doctor.city]
+    .filter((value): value is string => Boolean(value && value.trim()))
+    .join(", ");
   const detailsSummary = [
     doctor.qualification,
-    doctor.hospital,
+    locationLabel,
     doctor.bio,
   ]
     .filter((value): value is string => Boolean(value && value.trim()))
@@ -87,6 +91,9 @@ export function TopDoctorCard({
               ? `${doctor.specialization} Specialist`
               : "Medical Specialist"}
           </p>
+          <div className="mt-1.5">
+            <AvailabilityBadge status={doctor.availabilityStatus} />
+          </div>
           {detailsSummary && (
             <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
               {detailsSummary}
@@ -156,6 +163,7 @@ export function DoctorCard({
                 Featured
               </span>
             )}
+            <AvailabilityBadge status={doctor.availabilityStatus} />
           </div>
           <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-medium text-teal-700">
             <Stethoscope className="size-4 shrink-0" aria-hidden="true" />
@@ -168,10 +176,12 @@ export function DoctorCard({
               {experienceLabel ? ` · ${experienceLabel}` : ""}
             </p>
           )}
-          {doctor.hospital && (
+          {(doctor.hospital || doctor.city) && (
             <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
               <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
               {doctor.hospital}
+              {doctor.hospital && doctor.city ? ", " : ""}
+              {doctor.city}
             </p>
           )}
         </div>
