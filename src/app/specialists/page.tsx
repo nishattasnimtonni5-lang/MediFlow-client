@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Bookmark } from "lucide-react";
 import SpecialistCatalog from "@/components/specialists/SpecialistCatalog";
 
 
@@ -33,19 +35,28 @@ export default function SpecialistsPage(
 ) {
   return (
     <div className="flex flex-col bg-white text-slate-900">
-      <section className="border-b border-slate-200/70 bg-gradient-to-b from-teal-50/60 to-white py-12 sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-teal-600">
-            Specialist Directory
-          </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            All MediFlow specialists
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Every registered medical specialist on MediFlow, verified by our
-            medical operations team. Filter by department, city, and consultation
-            fee, then book an available slot instantly.
-          </p>
+      <section className="border-b border-slate-200/70 bg-gradient-to-b from-teal-50/60 to-white py-8 sm:py-10">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-teal-600">
+              Specialist Directory
+            </p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              All MediFlow specialists
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+              Every registered medical specialist on MediFlow, verified by our
+              medical operations team. Filter by department, city, and consultation
+              fee, then book an available slot instantly.
+            </p>
+          </div>
+          <Link
+            href="/saved-specialists"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:border-teal-200 hover:bg-teal-50/60 hover:text-teal-800"
+          >
+            <Bookmark className="size-4" aria-hidden="true" />
+            Saved specialists
+          </Link>
         </div>
       </section>
       <Suspense fallback={<CatalogSkeleton />}>

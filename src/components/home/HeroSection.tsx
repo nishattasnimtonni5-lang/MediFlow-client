@@ -54,7 +54,7 @@ export default async function HeroSection() {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-teal-50/60 via-white to-white py-14 sm:py-20 lg:py-24">
+    <section className="relative overflow-hidden bg-gradient-to-br from-teal-50/60 via-white to-white pb-14 pt-20 sm:py-20 lg:py-24">
       {/* Subtle background grid */}
       <div
         aria-hidden="true"

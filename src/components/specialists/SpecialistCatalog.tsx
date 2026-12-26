@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, Stethoscope } from "lucide-react";
+import { Stethoscope } from "lucide-react";
 import { DoctorCard } from "@/components/doctors/DoctorCard";
 import { DEPARTMENTS } from "@/lib/departments";
 import {
@@ -71,97 +71,88 @@ export default async function SpecialistCatalog({
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-      <div className="mb-4 flex justify-end">
-        <Link
-          href="/saved-specialists"
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:border-teal-200 hover:bg-teal-50/60 hover:text-teal-800"
-        >
-          <Bookmark className="size-4" aria-hidden="true" />
-          Saved specialists
-        </Link>
-      </div>
+    <div className="mx-auto max-w-7xl px-4 pb-16 pt-5 sm:px-6 sm:pt-6 lg:px-8">
       <form
         method="get"
         action="/specialists"
         aria-label="Filter specialists"
-        className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
+        className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5"
       >
-        <div className="lg:col-span-2">
-          <label
-            htmlFor="filter-search"
-            className="text-xs font-semibold uppercase tracking-wide text-slate-500"
-          >
-            Search
-          </label>
-          <input
-            id="filter-search"
-            name="search"
-            type="search"
-            defaultValue={search}
-            placeholder="Name, hospital, or doctor ID"
-            className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="filter-specialty"
-            className="text-xs font-semibold uppercase tracking-wide text-slate-500"
-          >
-            Department
-          </label>
-          <select
-            id="filter-specialty"
-            name="specialty"
-            defaultValue={specialty.toLowerCase()}
-            className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
-          >
-            <option value="">All departments</option>
-            {DEPARTMENTS.map((department) => (
-              <option key={department} value={department.toLowerCase()}>
-                {department}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label
-            htmlFor="filter-city"
-            className="text-xs font-semibold uppercase tracking-wide text-slate-500"
-          >
-            City / clinic
-          </label>
-          <input
-            id="filter-city"
-            name="city"
-            type="text"
-            defaultValue={city}
-            placeholder="City or hospital"
-            className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="filter-fee"
-            className="text-xs font-semibold uppercase tracking-wide text-slate-500"
-          >
-            Consultation fee
-          </label>
-          <select
-            id="filter-fee"
-            name="fee"
-            defaultValue={fee}
-            className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
-          >
-            {FEE_OPTIONS.map((option) => (
-              <option key={option.value || "any"} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="min-w-0 sm:flex-1 sm:basis-56">
+            <label
+              htmlFor="filter-search"
+              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Search
+            </label>
+            <input
+              id="filter-search"
+              name="search"
+              type="search"
+              defaultValue={search}
+              placeholder="Name, hospital, or doctor ID"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
+            />
+          </div>
+          <div className="sm:w-40 lg:w-44">
+            <label
+              htmlFor="filter-specialty"
+              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Department
+            </label>
+            <select
+              id="filter-specialty"
+              name="specialty"
+              defaultValue={specialty.toLowerCase()}
+              className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
+            >
+              <option value="">All departments</option>
+              {DEPARTMENTS.map((department) => (
+                <option key={department} value={department.toLowerCase()}>
+                  {department}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:w-36 lg:w-40">
+            <label
+              htmlFor="filter-city"
+              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              City / clinic
+            </label>
+            <input
+              id="filter-city"
+              name="city"
+              type="text"
+              defaultValue={city}
+              placeholder="City or hospital"
+              className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
+            />
+          </div>
+          <div className="sm:w-36 lg:w-40">
+            <label
+              htmlFor="filter-fee"
+              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Consultation fee
+            </label>
+            <select
+              id="filter-fee"
+              name="fee"
+              defaultValue={fee}
+              className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none transition-colors focus-visible:border-teal-400 focus-visible:ring-3 focus-visible:ring-teal-100"
+            >
+              {FEE_OPTIONS.map((option) => (
+                <option key={option.value || "any"} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:w-32 lg:w-36">
             <label
               htmlFor="filter-sort"
               className="text-xs font-semibold uppercase tracking-wide text-slate-500"
@@ -181,10 +172,10 @@ export default async function SpecialistCatalog({
               ))}
             </select>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2 sm:ml-auto">
             <button
               type="submit"
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+              className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:flex-none"
             >
               Apply filters
             </button>
