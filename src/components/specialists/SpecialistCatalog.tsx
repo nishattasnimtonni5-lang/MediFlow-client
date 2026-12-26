@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Stethoscope } from "lucide-react";
 import { DoctorCard } from "@/components/doctors/DoctorCard";
+import AutoSubmitFilterForm from "@/components/specialists/AutoSubmitFilterForm";
 import { DEPARTMENTS } from "@/lib/departments";
 import {
   fetchDoctorCatalog,
@@ -72,9 +73,7 @@ export default async function SpecialistCatalog({
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 pt-5 sm:px-6 sm:pt-6 lg:px-8">
-      <form
-        method="get"
-        action="/specialists"
+      <AutoSubmitFilterForm
         aria-label="Filter specialists"
         className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5"
       >
@@ -189,7 +188,7 @@ export default async function SpecialistCatalog({
             )}
           </div>
         </div>
-      </form>
+      </AutoSubmitFilterForm>
 
       <p className="mt-6 text-sm font-medium text-slate-600" aria-live="polite">
         {doctors.length === 0

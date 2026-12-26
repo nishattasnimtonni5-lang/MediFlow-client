@@ -99,6 +99,12 @@ export default function Navbar() {
   }, [isPending, isProtectedPath, session]);
 
   useEffect(() => {
+    const syncActiveHash = () => setActiveHash(window.location.hash);
+    window.addEventListener("hashchange", syncActiveHash);
+    return () => window.removeEventListener("hashchange", syncActiveHash);
+  }, []);
+
+  useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted && isProtectedPath) {
         document.documentElement.style.visibility = "hidden";
