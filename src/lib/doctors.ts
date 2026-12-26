@@ -99,6 +99,16 @@ interface SlotDocument {
   isBooked?: unknown;
 }
 
+const FEMALE_DOCTOR_PHOTO =
+  "/images/doctors/female-doctor-hijab-face-mask-with-stethoscope_982093-1970.jpg";
+const GENERAL_DOCTOR_PHOTOS = [
+  "/images/doctors/33.jpg",
+  "/images/doctors/dctr.jpg",
+  "/images/doctors/docot.jpg",
+  "/images/doctors/istockphoto-1535621327-170667a.jpg",
+  "/images/doctors/reni-kideney-care-hospital-pollachi-1533522-1.jpg",
+] as const;
+
 function toText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -119,6 +129,28 @@ function toAvailabilityStatus(value: unknown): DoctorAvailabilityStatus {
   return "Offline"; // safe default for existing records without the field
 }
 
+function defaultDoctorPhoto(doc: DoctorDocument): string {
+  const specialization = toText(doc.specialization).toLowerCase();
+  if (/(gyne|gynaec|obstet)/.test(specialization)) {
+    return FEMALE_DOCTOR_PHOTO;
+  }
+
+  const name = toText(doc.name).toLowerCase();
+  if (name.includes("gavisiddesh") && name.includes("ronad")) {
+    return "/images/doctors/Dr.-Gavisiddesh-V-Ronad-928x1024.png";
+  }
+  if (name.includes("suresh") && name.includes("jayabalan")) {
+    return "/images/doctors/Dr.Suresh-Jayabalan.png";
+  }
+
+  const key = toText(doc.doctorId) || String(doc._id ?? doc.name ?? "");
+  let hash = 0;
+  for (const character of key) {
+    hash = (hash * 31 + character.charCodeAt(0)) % GENERAL_DOCTOR_PHOTOS.length;
+  }
+  return GENERAL_DOCTOR_PHOTOS[hash];
+}
+
 function toPublicDoctor(doc: DoctorDocument): PublicDoctor {
   return {
     id: String(doc._id ?? doc.doctorId ?? ""),
@@ -130,7 +162,7 @@ function toPublicDoctor(doc: DoctorDocument): PublicDoctor {
     hospital: toText(doc.hospital),
     city: toOptionalText(doc.city),
     consultationFee: toNumber(doc.consultationFee),
-    profileImage: toOptionalText(doc.profileImage),
+    profileImage: toOptionalText(doc.profileImage) ?? defaultDoctorPhoto(doc),
     bio: toOptionalText(doc.bio),
     phone: toOptionalText(doc.phone),
     rating: toNumber(doc.rating),
