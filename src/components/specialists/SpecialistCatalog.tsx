@@ -11,9 +11,9 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 const FEE_OPTIONS = [
   { value: "", label: "Any fee" },
-  { value: "0-500", label: "Up to $500" },
-  { value: "500-1000", label: "$500 – $1,000" },
-  { value: "1000-max", label: "$1,000 and above" },
+  { value: "0-500", label: "Up to ৳500" },
+  { value: "500-1000", label: "৳500 – ৳1,000" },
+  { value: "1000-max", label: "৳1,000 and above" },
 ] as const;
 
 const SORT_OPTIONS = [

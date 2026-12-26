@@ -5,7 +5,7 @@ import {
   BadgeCheck,
   BarChart3,
   CalendarDays,
-  DollarSign,
+  Wallet,
   RefreshCw,
   ReceiptText,
   Stethoscope,
@@ -207,7 +207,7 @@ export function AdminOverview() {
               label="Potential consultation-fee revenue"
               value={formatFee(analytics.appointments.potentialRevenue.amount)}
               detail="Potential fees only — not actual collected revenue"
-              icon={DollarSign}
+              icon={Wallet}
             />
           </section>
 

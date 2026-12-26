@@ -8,7 +8,7 @@ import {
   CalendarDays,
   CircleAlert,
   Clock,
-  DollarSign,
+  Wallet,
   FileText,
   ListOrdered,
   Loader2,
@@ -101,13 +101,11 @@ async function fetchAvailabilityStatus(): Promise<DoctorAvailabilityStatus> {
   return data?.availabilityStatus ?? "Offline";
 }
 
-function formatCurrency(amount: number, currency = "usd"): string {
+function formatCurrency(amount: number): string {
   if (!Number.isFinite(amount)) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency.toUpperCase(),
+  return `৳${new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(amount)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +165,6 @@ export function OperatorOverview() {
 
   const completed = byStatus["Completed"] ?? null;
   const totalRevenue = analytics?.appointments?.potentialRevenue?.amount ?? null;
-  const revenueCurrency = analytics?.appointments?.potentialRevenue?.currency ?? "usd";
   const revenueLabel = analytics?.appointments?.potentialRevenue?.label ?? "Potential";
 
   return (
@@ -264,12 +261,12 @@ export function OperatorOverview() {
               <Loader2 className="size-5 animate-spin text-teal-600" />
             ) : (
               totalRevenue !== null
-                ? formatCurrency(totalRevenue, revenueCurrency)
+                ? formatCurrency(totalRevenue)
                 : "—"
             )
           }
           detail="Based on confirmed & completed appointments"
-          icon={DollarSign}
+          icon={Wallet}
         />
       </section>
 

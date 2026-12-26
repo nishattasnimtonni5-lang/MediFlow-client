@@ -99,13 +99,12 @@ async function fetchPayments(): Promise<PaymentRecord[]> {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function formatAmount(cents: number, currency: string): string {
+function formatAmount(cents: number): string {
   const major = cents / 100;
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency.toUpperCase(),
+  return `৳${new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
-  }).format(major);
+    maximumFractionDigits: 2,
+  }).format(major)}`;
 }
 
 function formatDate(iso?: string): string {
@@ -161,7 +160,7 @@ function PaymentRow({ payment }: { payment: PaymentRecord }) {
         {payment._id.slice(-8).toUpperCase()}
       </td>
       <td className="py-3 pr-4 text-sm font-semibold text-slate-900">
-        {formatAmount(payment.amountTotal, payment.currency)}
+        {formatAmount(payment.amountTotal)}
       </td>
       <td className="py-3 pr-4">
         <StatusBadge status={payment.status} />
@@ -249,7 +248,7 @@ export function PatientPayments() {
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <p className="text-xs font-medium text-slate-500">Total paid</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">
-              {formatAmount(paidTotal, payments[0]?.currency ?? "usd")}
+              {formatAmount(paidTotal)}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
@@ -326,7 +325,7 @@ export function PatientPayments() {
                       <td className="px-4 py-3 text-xs text-slate-500">{formatDate(payment.createdAt)}</td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-600">{payment._id.slice(-8).toUpperCase()}</td>
                       <td className="px-4 py-3 text-sm font-semibold text-slate-900">
-                        {formatAmount(payment.amountTotal, payment.currency)}
+                        {formatAmount(payment.amountTotal)}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={payment.status} />

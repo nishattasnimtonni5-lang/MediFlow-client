@@ -12,10 +12,10 @@ import {
   GraduationCap,
   Smartphone,
   SquarePen,
-  Star,
   Stethoscope,
 } from "lucide-react";
 import { bookingHrefFor } from "@/components/doctors/DoctorCard";
+import { DoctorRatingInput } from "@/components/doctors/DoctorRatingInput";
 import { AvailabilityBadge } from "@/components/doctors/AvailabilityBadge";
 import { WishlistButton } from "@/components/wishlist/wishlist-button";
 import { fetchDoctorDetailsByDoctorId } from "@/lib/doctors";
@@ -93,12 +93,6 @@ async function DoctorDetailsContent({
   if (!doctor) {
     notFound();
   }
-
-  const filledStars = Math.round(Math.min(5, Math.max(0, doctor.rating)));
-  const ratingText =
-    doctor.rating > 0
-      ? `Rating: ${doctor.rating.toFixed(1)}/5`
-      : "Rating: New (0/5)";
 
   const credentialLine = [
     doctor.qualification,
@@ -194,11 +188,11 @@ async function DoctorDetailsContent({
                 <>
                   New patient |{" "}
                   <span className="font-bold">
-                    ${doctor.consultationFee.toLocaleString("en-US")}
+                    ৳{doctor.consultationFee.toLocaleString("en-US")}
                   </span>
                   , Follow-up |{" "}
                   <span className="font-bold">
-                    ${doctor.consultationFee.toLocaleString("en-US")}
+                    ৳{doctor.consultationFee.toLocaleString("en-US")}
                   </span>
                 </>
               ) : (
@@ -206,31 +200,12 @@ async function DoctorDetailsContent({
               )}
             </p>
 
-            <div className="mt-3 flex flex-col items-start gap-1">
-              <div
-                className="flex items-center gap-1"
-                aria-label={`${doctor.rating.toFixed(1)} out of 5 stars`}
-              >
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Star
-                    key={index}
-                    className={
-                      index < filledStars
-                        ? "size-4 fill-amber-400 text-amber-400"
-                        : "size-4 text-slate-300"
-                    }
-                    aria-hidden="true"
-                  />
-                ))}
-              </div>
-              <a
-                href="#doctor-overview"
-                className="text-sm font-medium text-teal-700 underline underline-offset-4 hover:text-teal-800"
-              >
-                {ratingText}
-                {doctor.reviewCount > 0 ? ` (${doctor.reviewCount} reviews)` : ""}
-              </a>
-            </div>
+            <DoctorRatingInput
+              doctorId={doctor.doctorId}
+              doctorName={doctor.name || "Doctor"}
+              rating={doctor.rating}
+              reviewCount={doctor.reviewCount}
+            />
 
             <div className="mt-6 flex flex-col items-center border-t border-slate-100 pt-5 text-center sm:max-w-md">
               <div className="flex flex-wrap items-center justify-center gap-3">
@@ -368,7 +343,7 @@ async function DoctorDetailsContent({
                         {formatTime(slot.endTime)}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {slot.mode} · Fee ${slot.consultationFee.toLocaleString("en-US")}
+                        {slot.mode} · Fee ৳{slot.consultationFee.toLocaleString("en-US")}
                       </p>
                     </div>
                     <Link

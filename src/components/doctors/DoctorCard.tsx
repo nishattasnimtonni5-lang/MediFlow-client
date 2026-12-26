@@ -202,7 +202,7 @@ export function DoctorCard({
         <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
           <Wallet className="size-4 text-teal-600" aria-hidden="true" />
           {doctor.consultationFee > 0
-            ? `$${doctor.consultationFee.toLocaleString("en-US")} / visit`
+            ? `৳${doctor.consultationFee.toLocaleString("en-US")} / visit`
             : "Fee on request"}
         </span>
         <span className="inline-flex items-center gap-1.5 text-slate-600">

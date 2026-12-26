@@ -1,7 +1,7 @@
 import {
   Activity,
   CalendarDays,
-  CircleDollarSign,
+  Wallet,
   Database,
   Stethoscope,
   UsersRound,
@@ -74,7 +74,7 @@ const overviewMetrics = [
   },
   {
     label: "Revenue overview",
-    icon: CircleDollarSign,
+    icon: Wallet,
     description: "Requires a confirmed revenue reporting API.",
   },
 ];

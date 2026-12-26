@@ -174,9 +174,9 @@ function formatTime(value: string): string {
 }
 
 function formatFee(value: number): string {
-  return new Intl.NumberFormat("en-US", {
+  return `৳${new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
-  }).format(value);
+  }).format(value)}`;
 }
 
 function formatDuration(startTime: string, endTime: string): string {

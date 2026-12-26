@@ -19,6 +19,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/components/ui/avatar";
+import { DoctorRatingInput } from "@/components/doctors/DoctorRatingInput";
 import { authClient } from "@/lib/auth-client";
 import type { PublicDoctor } from "@/lib/doctors";
 import { cn } from "@/lib/utils";
@@ -362,12 +363,18 @@ export function BookingFlow({
                 {doctor.hospital}
               </p>
             )}
+            <DoctorRatingInput
+              doctorId={doctor.doctorId}
+              doctorName={doctor.name || "Doctor"}
+              rating={doctor.rating}
+              reviewCount={doctor.reviewCount}
+            />
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm">
             <p className="flex items-center gap-1.5 font-semibold text-slate-900">
               <Wallet className="size-4 text-teal-600" aria-hidden="true" />
               {doctor.consultationFee > 0
-                ? `$${doctor.consultationFee.toLocaleString("en-US")}`
+                ? `৳${doctor.consultationFee.toLocaleString("en-US")}`
                 : "Fee on request"}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">Consultation fee</p>
@@ -560,7 +567,7 @@ export function BookingFlow({
                   </dt>
                   <dd className="mt-1 text-sm font-medium text-slate-900">
                     {doctor.consultationFee > 0
-                      ? `$${doctor.consultationFee.toLocaleString("en-US")}`
+                      ? `৳${doctor.consultationFee.toLocaleString("en-US")}`
                       : "Fee on request"}
                   </dd>
                 </div>

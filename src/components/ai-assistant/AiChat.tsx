@@ -263,7 +263,7 @@ function AssistantBubble({ message }: { message: ChatMessage }) {
                       )}
                       {typeof doctor.consultationFee === "number" && (
                         <p className="mt-0.5 text-xs text-slate-500">
-                          Fee: ${doctor.consultationFee.toLocaleString("en-US")}
+                          Fee: ৳{doctor.consultationFee.toLocaleString("en-US")}
                         </p>
                       )}
                     </div>

@@ -104,9 +104,9 @@ export function formatFee(value: number): string {
     return "Unavailable";
   }
 
-  return new Intl.NumberFormat("en-US", {
+  return `৳${new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
-  }).format(value);
+  }).format(value)}`;
 }
 
 export function formatDateTime(value: string): string {

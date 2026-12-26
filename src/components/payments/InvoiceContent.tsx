@@ -159,22 +159,15 @@ function formatTime(value?: string): string {
   return `${displayHour}:${String(minute).padStart(2, "0")} ${period}`;
 }
 
-function formatCurrencyAmount(amount: number, currency?: string): string {
-  const code = (currency || "usd").toUpperCase();
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: code,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `$${amount.toFixed(2)}`;
-  }
+function formatCurrencyAmount(amount: number): string {
+  return `৳${new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount)}`;
 }
 
-function formatStripeAmount(amountTotal: number, currency?: string): string {
-  return formatCurrencyAmount(amountTotal / 100, currency);
+function formatStripeAmount(amountTotal: number): string {
+  return formatCurrencyAmount(amountTotal / 100);
 }
 
 function titleCase(value?: string | null): string {
@@ -492,7 +485,7 @@ export function InvoiceContent({
       typeof payment.amountTotal === "number" &&
       Number.isFinite(payment.amountTotal)
     ) {
-      return formatStripeAmount(payment.amountTotal, payment.currency);
+      return formatStripeAmount(payment.amountTotal);
     }
     if (
       appointment &&
@@ -500,10 +493,7 @@ export function InvoiceContent({
       Number.isFinite(appointment.consultationFee) &&
       appointment.consultationFee >= 0
     ) {
-      return formatCurrencyAmount(
-        appointment.consultationFee,
-        payment?.currency,
-      );
+      return formatCurrencyAmount(appointment.consultationFee);
     }
     return null;
   }, [payment, appointment]);
@@ -608,7 +598,7 @@ export function InvoiceContent({
       : null;
   const consultationFeeDisplay =
     consultationFeeValue !== null
-      ? formatCurrencyAmount(consultationFeeValue, payment?.currency)
+      ? formatCurrencyAmount(consultationFeeValue)
       : displayAmount;
   const adjustmentValue =
     consultationFeeValue !== null && paidAmountValue !== null
@@ -928,13 +918,9 @@ export function InvoiceContent({
                       </td>
                       <td className="px-4 py-3.5 text-right font-semibold text-slate-900">
                         {adjustmentValue > 0
-                          ? formatCurrencyAmount(
-                              adjustmentValue,
-                              payment?.currency,
-                            )
+                          ? formatCurrencyAmount(adjustmentValue)
                           : `-${formatCurrencyAmount(
                               Math.abs(adjustmentValue),
-                              payment?.currency,
                             )}`}
                       </td>
                     </tr>
